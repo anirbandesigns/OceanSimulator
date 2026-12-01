@@ -1,0 +1,10 @@
+{
+  "description": "Explore a tropical shore, control ocean effects, and toss lifelike rays and jellyfish into the water for an immersive interactive marine experience.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

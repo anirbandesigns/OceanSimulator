@@ -1,0 +1,2325 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- figma:head-start -->
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Ocean Shallows</title>
+    <meta name="description" content="A top-down tropical sea with a living seabed. Toss manta rays, eagle rays, stingrays and jellyfish into the shallows." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Nunito+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --ink: #f6fcff;
+        --ink-dim: rgba(240, 250, 255, 0.78);
+        --glass-a: rgba(255, 255, 255, 0.22);
+        --glass-b: rgba(255, 255, 255, 0.07);
+        --edge: rgba(255, 255, 255, 0.3);
+        --deep: #04304a;
+        --accent: #8ff3e0;
+        --safe-t: env(safe-area-inset-top, 0px);
+        --safe-r: env(safe-area-inset-right, 0px);
+        --safe-b: env(safe-area-inset-bottom, 0px);
+        --safe-l: env(safe-area-inset-left, 0px);
+      }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #07496a; color: var(--ink);
+        font-family: "Nunito Sans", system-ui, -apple-system, "Segoe UI", sans-serif; }
+      body { position: fixed; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
+      #stage { position: fixed; inset: 0; }
+      #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+      .glass {
+        background: linear-gradient(155deg, var(--glass-a), var(--glass-b));
+        -webkit-backdrop-filter: blur(20px) saturate(1.6);
+        backdrop-filter: blur(20px) saturate(1.6);
+        border: 1px solid var(--edge);
+        box-shadow: 0 14px 38px rgba(1, 28, 48, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+      }
+      .ui { transition: opacity 0.45s ease, transform 0.55s cubic-bezier(0.2, 0.8, 0.2, 1); }
+      body.ui-hidden .ui { opacity: 0; pointer-events: none; }
+      body.ui-hidden .top-right.ui { transform: translateX(24px); }
+      body.ui-hidden .dock.ui { transform: translate(-50%, 40px); }
+
+      .top-right { position: fixed; z-index: 5; top: calc(14px + var(--safe-t)); right: calc(14px + var(--safe-r));
+        display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: none; }
+      .top-right > * { pointer-events: auto; }
+      .brand { text-align: right; text-shadow: 0 2px 18px rgba(0, 40, 70, 0.55); pointer-events: none !important; }
+      .brand h1 { margin: 0; font-family: "Fraunces", Georgia, serif; font-weight: 600; font-size: clamp(24px, 3.2vw, 38px);
+        letter-spacing: -0.015em; line-height: 1; font-variation-settings: "opsz" 144; }
+      .brand p { margin: 6px 0 0; font-size: 13px; font-weight: 600; color: var(--ink-dim); letter-spacing: 0.01em; max-width: 24ch; margin-left: auto; line-height: 1.35; }
+      .count { padding: 8px 14px; border-radius: 999px; font-family: "Fraunces", Georgia, serif; font-size: 15px; font-weight: 600;
+        font-variation-settings: "opsz" 24; white-space: nowrap; transition: transform 0.25s ease, background 0.25s ease; }
+      .count small { font-family: "Nunito Sans", sans-serif; font-weight: 700; font-size: 11px; opacity: 0.7; margin-left: 6px; letter-spacing: 0.04em; }
+      .count.bump { transform: scale(1.07); }
+      .count.full { background: linear-gradient(155deg, rgba(255, 190, 150, 0.45), rgba(255, 150, 120, 0.2)); }
+
+      .controls { display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 22px; }
+      .ctl { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 0 12px 0 10px; border: 0; border-radius: 16px; cursor: pointer;
+        background: transparent; color: var(--ink); font: 700 13.5px/1 "Nunito Sans", sans-serif; letter-spacing: 0.01em; text-align: left;
+        transition: background 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease; }
+      .ctl svg { width: 22px; height: 22px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+      .ctl .lbl { flex: 1; white-space: nowrap; }
+      .ctl kbd { font: 800 10.5px/1 "Nunito Sans", sans-serif; min-width: 20px; padding: 4px 6px; text-align: center; border-radius: 7px;
+        background: rgba(255, 255, 255, 0.16); border: 1px solid rgba(255, 255, 255, 0.22); color: var(--ink-dim); }
+      .ctl:hover { background: rgba(255, 255, 255, 0.16); }
+      .ctl:active { transform: scale(0.97); }
+      .ctl[aria-pressed="true"] { background: linear-gradient(155deg, rgba(143, 243, 224, 0.5), rgba(90, 200, 220, 0.3));
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45), 0 0 18px rgba(143, 243, 224, 0.28); }
+      .ctl:focus-visible, .card:focus-visible, .reveal:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      .ctl .off { display: none; }
+      #b-sound[aria-pressed="false"] .on { display: none; }
+      #b-sound[aria-pressed="false"] .off { display: inline; }
+
+      .dock { position: fixed; z-index: 6; left: 50%; bottom: calc(14px + var(--safe-b)); transform: translateX(-50%);
+        display: flex; gap: 10px; padding: 10px; border-radius: 28px; width: min(860px, calc(100vw - 24px - var(--safe-l) - var(--safe-r))); }
+      .card { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 4px 9px;
+        border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 20px; cursor: grab; color: var(--ink); touch-action: none;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.04));
+        transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), background 0.2s ease, border-color 0.2s ease, opacity 0.2s ease; font-family: inherit; }
+      .card:hover { transform: translateY(-4px); background: linear-gradient(180deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.08)); border-color: rgba(255, 255, 255, 0.45); }
+      .card:active { cursor: grabbing; transform: translateY(-2px) scale(0.97); }
+      .card.dragging { opacity: 0.45; transform: scale(0.94); }
+      .card .thumb { width: 100%; aspect-ratio: 1; max-width: 96px; border-radius: 16px; display: block; pointer-events: none;
+        background: radial-gradient(circle at 50% 40%, #1fa3b8 0%, #0d6b8e 55%, #07416a 100%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18), inset 0 -10px 18px rgba(0, 20, 50, 0.3); }
+      .card .nm { font-size: 11.5px; font-weight: 800; line-height: 1.15; text-align: center; letter-spacing: 0.005em; padding: 0 2px; text-wrap: balance; }
+      .card .kind { font-family: "Fraunces", Georgia, serif; font-style: normal; font-size: 10px; font-weight: 600; opacity: 0.68; letter-spacing: 0.08em; text-transform: uppercase; margin-top: -3px; }
+      .toast { position: fixed; z-index: 8; left: 50%; bottom: calc(150px + var(--safe-b)); transform: translate(-50%, 12px); opacity: 0; pointer-events: none;
+        padding: 10px 16px; border-radius: 999px; font-weight: 700; font-size: 13px; transition: opacity 0.3s ease, transform 0.3s ease; white-space: nowrap; }
+      .toast.show { opacity: 1; transform: translate(-50%, 0); }
+      .reveal { position: fixed; z-index: 7; right: calc(14px + var(--safe-r)); bottom: calc(14px + var(--safe-b)); width: 44px; height: 44px; border-radius: 50%;
+        border: 1px solid rgba(255, 255, 255, 0.3); color: var(--ink); cursor: pointer; opacity: 0; pointer-events: none; transition: opacity 0.4s ease;
+        background: rgba(255, 255, 255, 0.14); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); display: grid; place-items: center; }
+      .reveal svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+      body.ui-hidden .reveal { opacity: 0.4; pointer-events: auto; }
+      body.ui-hidden .reveal:hover { opacity: 0.95; }
+      .drag-ghost-hint { display: none; }
+      #fail { position: fixed; inset: 0; display: none; place-items: center; text-align: center; padding: 24px; z-index: 20; background: #05324c; font-family: "Fraunces", serif; font-size: 20px; }
+
+      @media (max-width: 720px) {
+        .brand p { display: none; }
+        .count { font-size: 13px; padding: 7px 12px; }
+        .brand h1 { font-size: 24px; }
+        .ctl { width: 44px; min-height: 44px; padding: 0; justify-content: center; border-radius: 15px; }
+        .ctl .lbl, .ctl kbd { display: none; }
+        .controls { padding: 5px; gap: 3px; border-radius: 20px; }
+        .dock { gap: 6px; padding: 7px; border-radius: 24px; }
+        .card { padding: 5px 3px 8px; border-radius: 17px; }
+        .card .nm { font-size: 10px; }
+        .card .kind { display: none; }
+        .toast { bottom: calc(140px + var(--safe-b)); }
+      }
+      @media (max-width: 720px) and (max-height: 560px) { .controls { flex-direction: row; } .top-right { align-items: flex-end; } }
+      @media (max-width: 560px) { .card .nm { display: none; } .card { padding: 4px 3px; gap: 0; } .dock { gap: 4px; padding: 6px; } }
+      @media (prefers-reduced-motion: reduce) { .ui, .card, .ctl { transition: none; } }
+    </style>
+    <!-- figma:head-end -->
+  </head>
+  <body>
+    <!-- figma:body-start -->
+    <div id="stage" aria-hidden="true"></div>
+
+    <div class="top-right ui" id="topRight">
+      <header class="brand">
+        <h1>Ocean Shallows</h1>
+        <p>Tap a creature to toss it in. Drag one to hold it over the water.</p>
+      </header>
+      <div class="count glass" id="count" role="status" aria-live="polite"><span id="countText">0 rays · 0 jellies</span><small id="capText">0/48</small></div>
+      <nav class="controls glass" aria-label="Sea controls">
+        <button class="ctl" id="b-rain" aria-pressed="false" title="Rain (R)" aria-label="Rain">
+          <svg viewBox="0 0 24 24"><path d="M7 14.5a4.2 4.2 0 0 1-.6-8.3 5.6 5.6 0 0 1 10.8 1.2 3.6 3.6 0 0 1-.4 7.1"/><path d="M8.5 17.5l-1 2.4M12.5 17.5l-1 2.4M16.5 17.5l-1 2.4"/></svg>
+          <span class="lbl">Rain</span><kbd>R</kbd></button>
+        <button class="ctl" id="b-whirl" aria-pressed="false" title="Whirlpool (W). Drag to move it" aria-label="Whirlpool">
+          <svg viewBox="0 0 24 24"><path d="M12 12.2c.8-.9 2.2-.4 2.2.8 0 1.8-2.4 2.4-3.9 1.2C8.2 12.6 8.7 9.6 11 8.6c3-1.3 6.2.7 6.4 4 .2 3.8-3.1 6.4-6.6 5.6"/><path d="M5.2 15.8C3.6 12.2 5.2 7.4 9.2 5.6c2.4-1 4.9-.7 6.8.4"/></svg>
+          <span class="lbl">Whirlpool</span><kbd>W</kbd></button>
+        <button class="ctl" id="b-calm" aria-pressed="false" title="Calm (C)" aria-label="Calm">
+          <svg viewBox="0 0 24 24"><path d="M3 9c2.2-2 4.2-2 6 0s3.8 2 6 0 3.8-2 6 0"/><path d="M3 15c2.2-2 4.2-2 6 0s3.8 2 6 0 3.8-2 6 0"/></svg>
+          <span class="lbl">Calm</span><kbd>C</kbd></button>
+        <button class="ctl" id="b-clear" aria-pressed="false" title="Clear sea: send every creature away (X)" aria-label="Clear sea">
+          <svg viewBox="0 0 24 24"><path d="M12 3.5l1.6 4.4 4.4 1.6-4.4 1.6L12 15.5l-1.6-4.4L6 9.5l4.4-1.6z"/><path d="M18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8zM5.5 15.5l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6z"/></svg>
+          <span class="lbl">Clear sea</span><kbd>X</kbd></button>
+        <button class="ctl" id="b-sound" aria-pressed="false" title="Sound (M)" aria-label="Sound">
+          <svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.4l4.6 3.6V5.9L7.4 9.5z"/><path class="on" d="M15.6 9.2a4 4 0 0 1 0 5.6M18.2 6.8a7.4 7.4 0 0 1 0 10.4"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
+          <span class="lbl">Sound</span><kbd>M</kbd></button>
+        <button class="ctl" id="b-hide" aria-pressed="false" title="Hide UI (H)" aria-label="Hide UI">
+          <svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>
+          <span class="lbl">Hide UI</span><kbd>H</kbd></button>
+      </nav>
+    </div>
+
+    <footer class="dock glass ui" id="dock" aria-label="Creatures">
+      <button class="card" data-sp="0" aria-label="Manta. Tap to release, drag to place."><canvas class="thumb" width="256" height="256"></canvas><span class="nm">Manta</span><span class="kind">Ray</span></button>
+      <button class="card" data-sp="1" aria-label="Spotted Eagle Ray. Tap to release, drag to place."><canvas class="thumb" width="256" height="256"></canvas><span class="nm">Spotted Eagle Ray</span><span class="kind">Ray</span></button>
+      <button class="card" data-sp="2" aria-label="Blue-spotted Stingray. Tap to release, drag to place."><canvas class="thumb" width="256" height="256"></canvas><span class="nm">Blue-spotted Stingray</span><span class="kind">Ray</span></button>
+      <button class="card" data-sp="3" aria-label="Moon Jelly. Tap to release, drag to place."><canvas class="thumb" width="256" height="256"></canvas><span class="nm">Moon Jelly</span><span class="kind">Jelly</span></button>
+      <button class="card" data-sp="4" aria-label="Sea Nettle. Tap to release, drag to place."><canvas class="thumb" width="256" height="256"></canvas><span class="nm">Sea Nettle</span><span class="kind">Jelly</span></button>
+      <button class="card" data-sp="5" aria-label="Scalloped Hammerhead. Tap to release, drag to place."><canvas class="thumb" width="256" height="256"></canvas><span class="nm">Scalloped Hammerhead</span><span class="kind">Shark</span></button>
+      <button class="card" data-sp="6" aria-label="Bottlenose Dolphin. Tap to release, drag to place."><canvas class="thumb" width="256" height="256"></canvas><span class="nm">Bottlenose Dolphin</span><span class="kind">Dolphin</span></button>
+    </footer>
+
+    <div class="toast glass" id="toast" role="status"></div>
+    <button class="reveal" id="reveal" aria-label="Show UI" title="Show UI (H)"><svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+    <div id="fail">This page needs WebGL to draw the sea.</div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+(function () {
+'use strict';
+const T = window.THREE;
+const $ = (id) => document.getElementById(id);
+if (!T) { $('fail').style.display = 'grid'; return; }
+
+/* ------------------------------------------------------------------ utils */
+const TAU = Math.PI * 2;
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const rnd = Math.random;
+const rr = (a, b) => a + (b - a) * rnd();
+const pick = (arr) => arr[(rnd() * arr.length) | 0];
+const angDiff = (a, b) => { let d = (a - b) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
+function mulberry(a) { return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+/* ------------------------------------------------------------ world model */
+const SHORT = 14;            // world units along the short screen side
+const LIFT = 0.7;            // screen lift (world units) per unit of height above the water
+const MAX_CREATURES = 48;
+const SHORE_R = 4.2;         // mean beach radius around the top-left corner
+const LAMBDA = 5.2;          // swell wavelength
+const CYCLE_T = 8.0;         // seconds per swell cycle
+const W = { vw: 25, vh: 14, aspect: 25 / 14 };
+function setWorld(iw, ih) {
+  W.aspect = iw / ih;
+  if (W.aspect >= 1) { W.vh = SHORT; W.vw = SHORT * W.aspect; } else { W.vw = SHORT; W.vh = SHORT / W.aspect; }
+}
+const shoreRad = (th) => SHORE_R * (1 + 0.10 * Math.sin(th * 4 + 0.7) + 0.05 * Math.sin(th * 9 + 2.1));
+const depthFn = (d) => 5 * (1 - Math.exp(-Math.max(d, 0) * 0.17));
+const dCorner = (ax, ay) => Math.hypot(ax, ay) - shoreRad(Math.atan2(ay, ax));
+const shoreDist = (x, y) => dCorner(x + W.vw * 0.5, W.vh * 0.5 - y);
+const bedDepth = (x, y) => depthFn(shoreDist(x, y));
+function shoreOut(x, y) { const ax = x + W.vw * 0.5, ay = W.vh * 0.5 - y, r = Math.hypot(ax, ay) || 1; return [ax / r, -ay / r]; }
+function swOffJS(th) { return th * 0.85 + 0.22 * Math.sin(th * 5 + 1); }
+function swashRunJS(th, cyc) {
+  const c = cyc + swOffJS(th), i = Math.floor(c), w = c - i;
+  const A = 1.25 * (0.8 + 0.45 * Math.sin(i * 2.7 + th * 3.3) * Math.sin(i * 1.3 + 0.5));
+  return A * (w < 0.3 ? Math.sin(w / 0.3 * 1.5708) : Math.pow(1 - (w - 0.3) / 0.7, 1.5));
+}
+
+/* ------------------------------------------------------------ GLSL chunks */
+const G_NOISE = `
+#define PI_ 3.14159265
+#define TAU_ 6.28318531
+float hash11(float p){ p=fract(p*.1031); p*=p+33.33; p*=p+p; return fract(p); }
+float hash21(vec2 p){ vec3 p3=fract(vec3(p.xyx)*.1031); p3+=dot(p3,p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }
+vec2 hash22(vec2 p){ vec3 p3=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); p3+=dot(p3,p3.yzx+33.33); return fract((p3.xx+p3.yz)*p3.zy); }
+float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+  float a=hash21(i), b=hash21(i+vec2(1.,0.)), c=hash21(i+vec2(0.,1.)), d=hash21(i+vec2(1.,1.));
+  return mix(mix(a,b,f.x),mix(c,d,f.x),f.y); }
+float fbm(vec2 p){ float s=0., a=.5; for(int i=0;i<4;i++){ s+=a*vnoise(p); p=p*2.03+vec2(11.7,5.3); a*=.5; } return s; }
+float ridged(vec2 p){ return 1.-abs(2.*fbm(p)-1.); }
+mat3 rotZ(float a){ float c=cos(a), s=sin(a); return mat3(c,s,0., -s,c,0., 0.,0.,1.); }
+mat3 rotX(float a){ float c=cos(a), s=sin(a); return mat3(1.,0.,0., 0.,c,s, 0.,-s,c); }
+mat3 rotY(float a){ float c=cos(a), s=sin(a); return mat3(c,0.,-s, 0.,1.,0., s,0.,c); }
+`;
+
+const G_SHORE = `
+uniform vec2 uView; uniform float uShoreR; uniform float uCycle; uniform float uCalm; uniform float uLambda;
+vec2 cornerFrame(vec2 p){ return vec2(p.x+uView.x*.5, uView.y*.5-p.y); }
+float shoreRad(float th){ return uShoreR*(1.0+0.10*sin(th*4.0+0.7)+0.05*sin(th*9.0+2.1)); }
+float shoreDist(vec2 a){ return length(a)-shoreRad(atan(a.y,a.x)); }
+float depthFn(float d){ return 5.0*(1.0-exp(-max(d,0.0)*0.17)); }
+float swOff(float th){ return th*0.85+0.22*sin(th*5.0+1.0); }
+float swashRun(float th, out float w){
+  float c=uCycle+swOff(th); float i=floor(c); w=fract(c);
+  float A=1.25*(0.8+0.45*sin(i*2.7+th*3.3)*sin(i*1.3+0.5))*mix(1.0,0.45,uCalm);
+  float run = w<0.3 ? sin(w/0.3*1.5708) : pow(1.0-(w-0.3)/0.7,1.5);
+  return A*run;
+}
+float swellH(float d,float th){
+  float psi=d/uLambda+uCycle+swOff(th);
+  psi+=0.07*sin(6.28318531*psi);
+  float s=0.5+0.5*cos(6.28318531*psi);
+  float shoal=1.0+1.6*(1.0-smoothstep(0.0,4.5,d));
+  return (pow(s,1.8)-0.35)*0.5*shoal*smoothstep(-0.2,0.6,d)*(1.0-0.65*uCalm);
+}
+`;
+
+const G_WATER = `
+uniform float uRain;
+const vec3 ABSORB = vec3(0.34,0.085,0.045);
+const vec3 SHALLOW = vec3(0.36,0.88,0.82);
+const vec3 DEEPC = vec3(0.012,0.095,0.33);
+vec3 waterBody(float D){ return mix(SHALLOW, DEEPC, smoothstep(0.0,1.0,1.0-exp(-D*0.34))); }
+vec3 underwater(vec3 c, float D){
+  float k=1.0+0.9*uRain; vec3 tr=exp(-ABSORB*D*k);
+  float m=1.0-exp(-pow(max(D,0.0),0.9)*0.46*k);
+  return mix(c*tr, waterBody(D), m);
+}
+float caustic(vec2 uv, float time){
+  vec2 p = mod(uv*6.28318531, 6.28318531)-250.0; vec2 i=p; float c=1.0; float inten=.005;
+  for(int n=0;n<5;n++){ float t=time*(1.0-(3.5/float(n+1)));
+    i=p+vec2(cos(t-i.x)+sin(t+i.y), sin(t-i.y)+cos(t+i.x));
+    c+=1.0/length(vec2(p.x/(sin(i.x+t)/inten), p.y/(cos(i.y+t)/inten))); }
+  c/=5.0; c=1.17-pow(c,1.4); return pow(abs(c),8.0);
+}
+`;
+
+const G_PALM = `
+uniform vec2 uPalmBase; uniform vec2 uPalmCrown;
+float palmShadow(vec2 a, float t){
+  vec2 sway = 0.15*vec2(sin(t*0.7), cos(t*0.55)) + 0.07*vec2(sin(t*1.9+1.0), cos(t*1.7));
+  vec2 crown = uPalmCrown + sway;
+  vec2 ba = a-uPalmBase; vec2 bc = crown-uPalmBase; float L2=dot(bc,bc);
+  float h = clamp(dot(ba,bc)/L2,0.,1.);
+  vec2 bow = vec2(-bc.y,bc.x)/sqrt(L2)*0.55*sin(h*3.1416);
+  float dist = length(ba-bc*h-bow);
+  float tw = mix(0.22,0.09,h);
+  float sh = smoothstep(tw+0.1,tw-0.02,dist)*0.9;
+  vec2 q = a-crown; float rad=length(q);
+  if(rad<4.6){
+    for(int i=0;i<12;i++){
+      float fi=float(i);
+      float fa = fi*0.5236+0.3*sin(fi*2.7)+0.08*sin(t*0.9+fi*1.7);
+      float len = 2.5+0.8*sin(fi*5.3+1.0);
+      vec2 dir=vec2(cos(fa),sin(fa)); vec2 nrm=vec2(-dir.y,dir.x);
+      float u=dot(q,dir); float v=dot(q,nrm); float tt=u/len;
+      if(u>-0.2 && tt<1.12){
+        float dsg=(sin(fi*1.9)>0.0?1.0:-1.0);
+        float droop=dsg*(0.18+0.12*sin(fi*3.1))*len*tt*tt;
+        float flut=0.035*sin(t*1.6+u*3.0+fi*2.0)*tt;
+        float vv=v-droop-flut; float av=abs(vv);
+        float u0=u-av*1.9;
+        float tt0=clamp(u0/len,0.,1.);
+        float ll=len*0.36*smoothstep(0.02,0.28,tt0)*(1.0-0.8*smoothstep(0.55,1.0,tt0));
+        float sa=av/0.466;
+        float kx=u0/0.2+(vv>0.0?0.5:0.0)+fi*0.37;
+        float kk=abs(fract(kx+0.5)-0.5);
+        float dperp=kk*0.093;
+        float soft=0.012+0.022*clamp(tt,0.,1.);
+        float w=0.024*(1.0-0.55*clamp(sa/max(ll,0.02),0.,1.));
+        float lm=smoothstep(w+soft,w-soft*0.4,dperp)*(1.0-smoothstep(ll*0.8,ll,sa))*step(0.0,u0);
+        float rach=smoothstep(0.06+soft,0.015,av)*(1.0-smoothstep(0.92,1.1,tt))*step(0.0,u);
+        float m=max(lm*0.85,rach*0.9);
+        sh=1.0-(1.0-sh)*(1.0-m*0.78);
+      }
+    }
+  }
+  return sh;
+}
+`;
+
+/* ---------------------------------------------------------------- renderer */
+let renderer;
+try {
+  renderer = new T.WebGLRenderer({ antialias: window.devicePixelRatio < 1.5, powerPreference: 'high-performance', alpha: false });
+} catch (e) { $('fail').style.display = 'grid'; return; }
+renderer.autoClear = false;
+renderer.setClearColor(0x06324a, 1);
+$('stage').appendChild(renderer.domElement);
+const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 60);
+camera.position.set(0, 0, 20);
+const scene = new T.Scene();
+const fsCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const quadGeo = new T.PlaneGeometry(2, 2);
+
+const U = {
+  uView: { value: new T.Vector2(25, 14) }, uShoreR: { value: SHORE_R }, uCycle: { value: 0 }, uCalm: { value: 0 },
+  uLambda: { value: LAMBDA }, uRain: { value: 0 }, uTime: { value: 0 }, uLift: { value: LIFT },
+  uPalmBase: { value: new T.Vector2(-1.3, -0.5) }, uPalmCrown: { value: new T.Vector2(3.0, 3.15) },
+};
+const FS_VERT = 'varying vec2 vUv; void main(){ vUv=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }';
+
+/* quality ------------------------------------------------------------ */
+const QF = [1, 0.8, 0.65, 0.52, 0.42], QSIM = [288, 256, 224, 192, 160];
+const quality = { level: window.devicePixelRatio >= 2 ? 1 : 0, simH: 256, pr: 1, lowSince: 0, highSince: 0, cool: 0, ema: 16.7, locked: [] };
+function applyQuality(realloc) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  quality.pr = Math.max(0.5, dpr * QF[quality.level]);
+  quality.simH = QSIM[quality.level];
+  renderer.setPixelRatio(quality.pr);
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+  renderer.domElement.style.width = '100%'; renderer.domElement.style.height = '100%';
+  if (realloc) allocSim();
+}
+
+/* ------------------------------------------------------------- simulation */
+const SIM_FS = `
+uniform sampler2D uState; uniform vec2 uTexel; uniform float uDt; uniform vec4 uDrops[40]; uniform int uDropN;
+varying vec2 vUv;
+${G_SHORE}
+void main(){
+  vec4 s=texture2D(uState,vUv);
+  float hL=texture2D(uState,vUv-vec2(uTexel.x,0.)).r, hR=texture2D(uState,vUv+vec2(uTexel.x,0.)).r;
+  float hD=texture2D(uState,vUv-vec2(0.,uTexel.y)).r, hU=texture2D(uState,vUv+vec2(0.,uTexel.y)).r;
+  float avg=(hL+hR+hD+hU)*.25;
+  float h=s.r, v=s.g;
+  v+=(avg-h);
+  vec2 p=(vUv-.5)*uView; vec2 a=cornerFrame(p);
+  float th=atan(a.y,a.x); float d=length(a)-shoreRad(th);
+  vec2 e2=min(vUv,1.-vUv)*uView; float e=min(e2.x,e2.y);
+  float sp=1.-smoothstep(0.,2.6,e);
+  float sh=1.-smoothstep(0.,2.2,d);
+  float damp=1.-0.0035-0.16*sp*sp-0.10*sh-(d<0.?0.25:0.);
+  v*=damp; h+=v;
+  h*=1.-0.0007-0.1*sp*sp-0.12*sh;
+  for(int i=0;i<40;i++){ if(i>=uDropN) break; vec4 dr=uDrops[i]; vec2 dd=p-dr.xy; h+=dr.w*exp(-dot(dd,dd)/(dr.z*dr.z)); }
+  float w; float run=swashRun(th,w); float wf=d+run;
+  float cover=smoothstep(-0.04,0.10,wf)*(1.-smoothstep(0.5,1.1,d));
+  float capil=smoothstep(-0.45,0.0,wf)*0.85*(1.-smoothstep(0.3,0.9,d));
+  float wet=max(s.b*exp(-uDt/16.),max(cover,capil));
+  float tip=exp(-max(wf,0.)/0.5)*smoothstep(0.,0.05,wf)*(1.-smoothstep(0.2,0.7,d));
+  float rush=1.-smoothstep(0.28,0.8,w);
+  float foam=max(s.a*exp(-uDt/3.2),tip*(0.4+0.6*rush)*0.9);
+  gl_FragColor=vec4(clamp(h,-3.,3.),clamp(v,-3.,3.),wet,foam);
+}`;
+const sim = { a: null, b: null, w: 0, h: 0 };
+const dropsU = []; for (let i = 0; i < 40; i++) dropsU.push(new T.Vector4());
+const simMat = new T.ShaderMaterial({
+  vertexShader: FS_VERT, fragmentShader: SIM_FS, depthTest: false, depthWrite: false,
+  uniforms: Object.assign({ uState: { value: null }, uTexel: { value: new T.Vector2() }, uDt: { value: 0.016 }, uDrops: { value: dropsU }, uDropN: { value: 0 } },
+    { uView: U.uView, uShoreR: U.uShoreR, uCycle: U.uCycle, uCalm: U.uCalm, uLambda: U.uLambda }),
+});
+const simScene = new T.Scene(); simScene.add(Object.assign(new T.Mesh(quadGeo, simMat), { frustumCulled: false }));
+function makeRT(w, h) {
+  return new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, format: T.RGBAFormat, minFilter: T.LinearFilter, magFilter: T.LinearFilter,
+    wrapS: T.ClampToEdgeWrapping, wrapT: T.ClampToEdgeWrapping, depthBuffer: false, stencilBuffer: false });
+}
+function allocSim() {
+  if (sim.a) { sim.a.dispose(); sim.b.dispose(); }
+  sim.h = quality.simH; sim.w = Math.max(32, Math.round(sim.h * W.aspect));
+  sim.a = makeRT(sim.w, sim.h); sim.b = makeRT(sim.w, sim.h);
+  renderer.setClearColor(0x000000, 0);
+  for (const rt of [sim.a, sim.b]) { renderer.setRenderTarget(rt); renderer.clear(true, false, false); }
+  renderer.setRenderTarget(null); renderer.setClearColor(0x06324a, 1);
+  simMat.uniforms.uTexel.value.set(1 / sim.w, 1 / sim.h);
+}
+const impulses = [];
+function ripple(x, y, rad, amt) { if (impulses.length < 80) impulses.push(x, y, rad, amt); }
+function stepSim(dt) {
+  const steps = clamp(Math.round(dt * 90), 1, 3);
+  simMat.uniforms.uDt.value = dt / steps;
+  let n = Math.min(40, impulses.length / 4);
+  for (let i = 0; i < n; i++) dropsU[i].set(impulses[i * 4], impulses[i * 4 + 1], impulses[i * 4 + 2], impulses[i * 4 + 3]);
+  impulses.length = 0;
+  for (let s = 0; s < steps; s++) {
+    simMat.uniforms.uDropN.value = s === 0 ? n : 0;
+    simMat.uniforms.uState.value = sim.a.texture;
+    renderer.setRenderTarget(sim.b); renderer.render(simScene, fsCam);
+    const t = sim.a; sim.a = sim.b; sim.b = t;
+  }
+  renderer.setRenderTarget(null);
+}
+
+/* ------------------------------------------------------------ seabed bake */
+const GROUND_FS = `
+${G_NOISE}
+uniform vec2 uView; uniform float uShoreR; uniform vec4 uMead[12];
+${'' /* shore helpers (no swash needed here) */}
+float shoreRad(float th){ return uShoreR*(1.0+0.10*sin(th*4.0+0.7)+0.05*sin(th*9.0+2.1)); }
+varying vec2 vUv;
+void main(){
+  vec2 p=(vUv-.5)*uView; vec2 a=vec2(p.x+uView.x*.5,uView.y*.5-p.y);
+  float r=length(a); float d=r-shoreRad(atan(a.y,a.x));
+  float n1=fbm(a*0.9), n2=fbm(a*3.1+7.), n3=vnoise(a*30.), n4=vnoise(a*11.+3.);
+  vec3 sA=vec3(0.95,0.87,0.69), sB=vec3(0.83,0.71,0.53), sC=vec3(0.98,0.93,0.82);
+  vec3 sand=mix(sA,sB,smoothstep(0.35,0.75,n1));
+  sand=mix(sand,sC,smoothstep(0.55,0.8,n2)*0.5);
+  float warp=fbm(a*0.6)*3.0+0.6*sin(a.x*0.5+a.y*0.3);
+  float ph=(d+warp*0.9)*10.5;
+  float rip=sin(ph+1.2*sin(ph*0.5));
+  float under=smoothstep(-0.2,0.8,d);
+  sand*=1.0+0.11*rip*under+0.035*sin((d+warp)*3.0)*(1.-under);
+  sand*=0.94+0.1*n3+0.04*n4;
+  float mead=0.;
+  for(int i=0;i<12;i++){ vec4 m=uMead[i]; if(m.z<=0.) continue; vec2 q=(a-m.xy)/m.zw;
+    float dd=length(q)+0.4*(fbm(a*1.7+float(i)*3.1)-0.5); mead=max(mead,1.-smoothstep(0.65,1.0,dd)); }
+  sand=mix(sand,vec3(0.36,0.45,0.25),mead*0.5);
+  sand*=1.-0.14*mead;
+  float grass=smoothstep(R_G,0.0,r)*smoothstep(0.35,0.7,fbm(a*2.4));
+  sand=mix(sand,vec3(0.34,0.42,0.2),grass*0.7*(1.-under));
+  sand*=1.-0.18*smoothstep(1.2,0.0,d+1.2)*(1.-under)*0.0;
+  gl_FragColor=vec4(sand,1.);
+}`.replace('R_G', '1.7');
+
+const SCN_VS = `
+attribute vec4 iData; attribute vec2 iType;
+uniform vec2 uView;
+varying vec2 vL; varying vec2 vW; varying vec2 vLight; varying float vType; varying float vSeed;
+void main(){
+  float s=iData.z*1.45; float c=cos(iData.w), sn=sin(iData.w);
+  vec2 q=position.xy;
+  vec2 off=vec2(c*q.x-sn*q.y, sn*q.x+c*q.y)*s;
+  vec2 a=iData.xy+off;
+  vec2 p=vec2(a.x-uView.x*.5, uView.y*.5-a.y);
+  gl_Position=vec4(p/(uView*.5),0.,1.);
+  vL=q*1.45; vW=off/iData.z;
+  vec2 sun=vec2(-0.6,-0.6);
+  vLight=vec2(c*sun.x+sn*sun.y, -sn*sun.x+c*sun.y);
+  vType=iType.x; vSeed=iType.y;
+}`;
+const SCN_FS = `
+${G_NOISE}
+varying vec2 vL; varying vec2 vW; varying vec2 vLight; varying float vType; varying float vSeed;
+uniform float uPass;
+float blobR(vec2 p,float seed,float base,float amp){ float ang=atan(p.y,p.x); return base+amp*(vnoise(vec2(cos(ang),sin(ang))*1.6+seed*13.)-0.5)*2.0; }
+vec3 coralPal(float s){ s=fract(s*3.71); if(s<.17) return vec3(.88,.43,.30); if(s<.34) return vec3(.84,.36,.58); if(s<.5) return vec3(.55,.36,.72);
+  if(s<.66) return vec3(.80,.70,.30); if(s<.83) return vec3(.33,.64,.52); return vec3(.74,.56,.38); }
+vec2 coralHP(vec2 p,float sd,float style,float re){
+  float k=length(p)/re; float dome=sqrt(max(0.,1.-k*k)); float h=dome*0.8; float pat=0.5;
+  if(style<0.5){ float rid=abs(sin(fbm(p*3.4+sd*10.)*9.)); h+=0.11*rid*dome; pat=rid; }
+  else if(style<1.5){ float tier=fract(k*3.4+0.4*fbm(p*2.+sd*5.)); h+=0.22*tier*smoothstep(0.,0.3,dome+0.1); pat=tier; }
+  else { vec2 q=p*5.5; vec2 g=floor(q); float m=0.;
+    for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ vec2 gc=g+vec2(float(i),float(j)); vec2 c=gc+0.5+(hash22(gc+sd*31.)-.5)*.7; m=max(m,1.-smoothstep(0.,0.62,length(q-c))); }
+    h+=0.16*m*dome; pat=m; }
+  return vec2(h,pat);
+}
+void main(){
+  float ty=vType; float sd=vSeed;
+  if(uPass<0.5){
+    float k=ty<1.5?1.0:(ty<2.5?0.35:(ty<3.5?0.08:(ty<4.5?0.12:(ty<5.5?0.2:0.04))));
+    float rad=ty<0.5?0.8:(ty<1.5?0.78:(ty<2.5?0.5:(ty<3.5?0.5:(ty<4.5?0.5:(ty<5.5?0.55:0.6)))));
+    vec2 off=vec2(0.30,0.30)*k;
+    float sh=(1.-smoothstep(rad*0.5,rad*1.15,length(vW-off)))*(ty<1.5?0.5:(ty<2.5?0.4:0.2));
+    float ao=(1.-smoothstep(rad*0.7,rad*1.35,length(vW)))*(ty>5.5?0.05:(ty<3.0?0.3:0.15));
+    gl_FragColor=vec4(0.04,0.06,0.04,clamp(sh+ao,0.,0.7)); return;
+  }
+  vec2 p=vL; float r=length(p); float mask=0.; vec3 col=vec3(0.5); float lit=1.;
+  vec3 Ld=normalize(vec3(vLight*0.9,0.65));
+  if(ty<0.5){
+    float style=floor(fract(sd*7.31)*3.0);
+    float re=blobR(p,sd,0.78,0.07);
+    mask=1.-smoothstep(re-0.025,re,r);
+    if(mask>0.003){
+      vec2 hp=coralHP(p,sd,style,re); float e=0.04;
+      float hx=coralHP(p+vec2(e,0.),sd,style,re).x-coralHP(p-vec2(e,0.),sd,style,re).x;
+      float hy=coralHP(p+vec2(0.,e),sd,style,re).x-coralHP(p-vec2(0.,e),sd,style,re).x;
+      vec3 n=normalize(vec3(-hx/(2.*e)*0.55,-hy/(2.*e)*0.55,1.));
+      vec3 base=coralPal(sd+style*0.13);
+      col=mix(base*0.62,base*1.2+0.04,hp.y);
+      lit=0.5+0.75*clamp(dot(n,Ld),0.,1.);
+      lit*=0.7+0.3*smoothstep(1.0,0.75,r/re);
+    }
+  } else if(ty<1.5){
+    float re=blobR(p,sd,0.76,0.08);
+    mask=1.-smoothstep(re-0.025,re,r);
+    if(mask>0.003){
+      float k=r/re; float dome=sqrt(max(0.,1.-k*k));
+      float e=0.04;
+      #define BH(q) (sqrt(max(0.,1.-dot(q,q)/(re*re)))*0.75+0.14*vnoise((q)*4.5+sd*9.)+0.05*vnoise((q)*13.))
+      float hx=BH(p+vec2(e,0.))-BH(p-vec2(e,0.)); float hy=BH(p+vec2(0.,e))-BH(p-vec2(0.,e));
+      vec3 n=normalize(vec3(-hx/(2.*e)*0.8,-hy/(2.*e)*0.8,1.));
+      vec3 rock=mix(vec3(0.47,0.43,0.39),vec3(0.36,0.34,0.33),hash11(sd*5.));
+      float alg=smoothstep(0.5,0.75,fbm(p*3.+sd*7.));
+      col=mix(rock,vec3(0.28,0.40,0.20),alg*0.75);
+      col*=0.8+0.4*vnoise(p*9.);
+      lit=0.45+0.8*clamp(dot(n,Ld),0.,1.); lit*=0.75+0.25*dome;
+    }
+  } else if(ty<2.5){
+    float ang=atan(p.y,p.x)+sd*6.; float seg=1.25664; float id=floor(ang/seg); float a2=mod(ang,seg)-seg*0.5;
+    float re=0.5*0.84/cos(a2)*(0.85+0.3*hash11(id+sd*9.));
+    mask=1.-smoothstep(re-0.025,re,r);
+    col=mix(vec3(0.84,0.80,0.72),vec3(0.60,0.56,0.52),hash11(sd*17.))*(0.78+0.3*vnoise(p*8.));
+    lit=0.72+0.5*hash11(id*3.1+sd)*0.8+0.2*dot(normalize(p+0.001),vLight)*(r/re);
+  } else if(ty<3.5){
+    float ang=atan(p.y,p.x)+sd*6.28;
+    float edge=0.2+0.66*pow(abs(cos(2.5*ang)),4.0);
+    mask=1.-smoothstep(edge-0.025,edge,r);
+    vec3 base=mix(vec3(0.92,0.40,0.2),vec3(0.95,0.60,0.26),fract(sd*3.7));
+    if(fract(sd*9.1)>0.8) base=vec3(0.66,0.28,0.50);
+    col=base*(0.85+0.3*vnoise(p*24.));
+    float line=smoothstep(0.9,1.0,abs(cos(2.5*ang)))*step(0.5,fract(r*13.));
+    col=mix(col,vec3(1.0,0.86,0.62),line*0.75*step(0.18,r));
+    col=mix(col,base*0.55,smoothstep(0.2,0.12,r)*0.6);
+    col=mix(col,vec3(1.0,0.9,0.7),step(0.74,vnoise(p*21.))*0.5);
+    lit=0.8+0.38*dot(normalize(p+0.001),vLight)*(r/max(edge,0.05));
+  } else if(ty<4.5){
+    if(fract(sd*5.7)<0.5){
+      vec2 u=p-vec2(0.,-0.5); float rad=length(u); float ang=atan(u.x,u.y);
+      mask=(1.-smoothstep(0.86,0.92,rad))*(1.-smoothstep(1.05,1.15,abs(ang)));
+      mask=max(mask,(1.-smoothstep(0.08,0.12,length(p-vec2(0.,-0.5))))*0.0);
+      float ribs=0.5+0.5*cos(ang*13.);
+      vec3 base=mix(vec3(0.98,0.80,0.74),vec3(0.99,0.92,0.84),fract(sd*3.3));
+      col=mix(base*0.82,base,ribs); col=mix(col,base*0.7,smoothstep(0.55,0.9,rad)*0.35*step(0.5,fract(rad*7.)));
+      lit=0.8+0.3*dot(normalize(u+0.001),vLight)*0.5;
+    } else {
+      float yy=(p.y+0.9)/1.8; float w=0.5*sin(3.1416*pow(clamp(yy,0.,1.),0.72));
+      mask=(1.-smoothstep(w-0.03,w,abs(p.x)))*step(0.,yy)*step(yy,1.);
+      float whorl=0.5+0.5*cos(p.y*20.+p.x*3.5);
+      vec3 base=mix(vec3(0.86,0.74,0.58),vec3(0.80,0.62,0.50),fract(sd*2.9));
+      col=mix(base*0.7,base*1.08,whorl);
+      lit=0.78+0.4*dot(vec2(sign(p.x),0.),vLight)*smoothstep(0.,w,abs(p.x))*0.7;
+    }
+  } else if(ty<5.5){
+    float ang=atan(p.y,p.x); float bin=ang*18./3.14159265; float fb=fract(bin)-0.5; float id=floor(bin);
+    float len=0.62+0.34*hash11(id+sd*7.);
+    float arc=abs(fb)*r*3.14159265/18.*2.;
+    float spine=(1.-smoothstep(0.012,0.024,arc))*step(0.17,r)*(1.-smoothstep(len-0.04,len,r));
+    float body=1.-smoothstep(0.2,0.25,r);
+    mask=max(spine,body);
+    vec3 spc=mix(vec3(0.20,0.09,0.30),vec3(0.55,0.35,0.70),smoothstep(0.2,len,r));
+    col=mix(spc,vec3(0.10,0.06,0.14),body);
+    lit=0.8+0.35*dot(normalize(p+0.001),vLight)*0.5;
+  } else {
+    float ang=atan(p.y,p.x); float curl=1.25;
+    float f=(ang-curl*r)*9./6.28318531; float fb=fract(f)-0.5; float id=floor(f);
+    float len=0.62+0.34*hash11(id+sd*5.);
+    float w=0.05*(1.-r/len);
+    float arc=abs(fb)*r*6.28318531/9.;
+    mask=(1.-smoothstep(w*0.55,w,arc))*step(0.05,r)*step(r,len);
+    vec3 g1=vec3(0.17,0.44,0.20), g2=vec3(0.38,0.62,0.25);
+    col=mix(g1,g2,hash11(id*1.7+sd*3.))*(0.85+0.3*(1.-r/len));
+    lit=0.9+0.2*(0.5-abs(fb));
+  }
+  if(mask<0.003) discard;
+  gl_FragColor=vec4(col*lit,mask);
+}`;
+
+let bedRT = null, bedSize = [1, 1];
+const meadU = []; for (let i = 0; i < 12; i++) meadU.push(new T.Vector4(0, 0, 0, 0));
+const groundMat = new T.ShaderMaterial({ vertexShader: FS_VERT, fragmentShader: GROUND_FS, depthTest: false, depthWrite: false,
+  uniforms: { uView: U.uView, uShoreR: U.uShoreR, uMead: { value: meadU } } });
+const groundScene = new T.Scene(); groundScene.add(Object.assign(new T.Mesh(quadGeo, groundMat), { frustumCulled: false }));
+const scnPassU = { shadow: { value: 0 }, obj: { value: 1 } };
+const scnMats = [0, 1].map((k) => new T.ShaderMaterial({ vertexShader: SCN_VS, fragmentShader: SCN_FS, transparent: true, depthTest: false, depthWrite: false, side: T.DoubleSide,
+  uniforms: { uView: U.uView, uPass: { value: k } } }));
+let sceneryItems = null;
+
+function generateScenery() {
+  const R = mulberry(20240611); const rr2 = (a, b) => a + (b - a) * R();
+  const items = []; const mead = []; const okL = (ax, ay) => ax < 17 || ay < 17;
+  const add = (type, ax, ay, size, layer) => items.push({ type, ax, ay, size, rot: R() * TAU, seed: R(), layer });
+  // seagrass meadows
+  let tries = 0;
+  while (mead.length < 12 && tries++ < 400) {
+    const ax = rr2(2, 44), ay = rr2(2, 44), d = dCorner(ax, ay);
+    if (d < 2.4 || d > 11.5 || !okL(ax, ay)) continue;
+    if (mead.some((m) => Math.hypot(m[0] - ax, m[1] - ay) < 4.4)) continue;
+    mead.push([ax, ay, rr2(1.6, 3.0), rr2(1.1, 2.3)]);
+  }
+  for (const m of mead) {
+    const n = Math.round(Math.PI * m[2] * m[3] * 2.3);
+    for (let i = 0; i < n; i++) {
+      const a = R() * TAU, rad = Math.sqrt(R()) * 0.95;
+      const ax = m[0] + Math.cos(a) * rad * m[2], ay = m[1] + Math.sin(a) * rad * m[3];
+      if (dCorner(ax, ay) < 1.2) continue;
+      add(6, ax, ay, rr2(0.45, 0.85), 0);
+    }
+  }
+  // reef clusters: coral heads, boulders, rubble, urchins
+  const clusters = [];
+  tries = 0;
+  while (clusters.length < 17 && tries++ < 1500) {
+    const ax = rr2(2, 46), ay = rr2(2, 46), d = dCorner(ax, ay);
+    if (d < 1.8 || d > 11.5 || !okL(ax, ay)) continue;
+    if (clusters.some((c) => Math.hypot(c[0] - ax, c[1] - ay) < 4.0)) continue;
+    clusters.push([ax, ay]);
+  }
+  for (const c of clusters) {
+    const nb = 1 + ((R() * 2) | 0), nc = 2 + ((R() * 4) | 0);
+    for (let i = 0; i < nb; i++) { const a = R() * TAU, rad = R() * 1.3; add(1, c[0] + Math.cos(a) * rad, c[1] + Math.sin(a) * rad, rr2(0.5, 1.15), 3); }
+    for (let i = 0; i < nc; i++) { const a = R() * TAU, rad = rr2(0.3, 1.6); add(0, c[0] + Math.cos(a) * rad, c[1] + Math.sin(a) * rad, rr2(0.3, 0.7), 4); }
+    for (let i = 0; i < 12; i++) { const a = R() * TAU, rad = rr2(0.5, 2.3); add(2, c[0] + Math.cos(a) * rad, c[1] + Math.sin(a) * rad, rr2(0.1, 0.26), 1); }
+    if (R() < 0.7) for (let i = 0; i < 2; i++) { const a = R() * TAU, rad = rr2(0.8, 1.9); add(5, c[0] + Math.cos(a) * rad, c[1] + Math.sin(a) * rad, rr2(0.17, 0.27), 6); }
+  }
+  // scattered singles
+  const scatter = (type, count, size0, size1, layer, dmin, dmax) => {
+    let n = 0, t = 0;
+    while (n < count && t++ < count * 30) {
+      const ax = rr2(0, 48), ay = rr2(0, 48), d = dCorner(ax, ay);
+      if (d < dmin || d > dmax || !okL(ax, ay)) continue;
+      add(type, ax, ay, rr2(size0, size1), layer); n++;
+    }
+  };
+  scatter(0, 16, 0.3, 0.6, 4, 1.6, 12);
+  scatter(1, 14, 0.35, 0.8, 3, 1.2, 13);
+  scatter(2, 220, 0.09, 0.22, 1, 0.6, 12);
+  scatter(3, 30, 0.2, 0.32, 5, 0.4, 9);
+  scatter(4, 90, 0.12, 0.22, 2, -0.9, 8);
+  scatter(5, 18, 0.16, 0.26, 6, 1.0, 8);
+  items.sort((p, q) => p.layer - q.layer);
+  return { items, mead };
+}
+
+let sceneryMeshes = [];
+function bakeBed() {
+  if (!sceneryItems) sceneryItems = generateScenery();
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const sc = Math.min(1.25 * dpr * 0.8, 2048 / Math.max(window.innerWidth, window.innerHeight));
+  const bw = Math.max(64, Math.round(window.innerWidth * sc)), bh = Math.max(64, Math.round(window.innerHeight * sc));
+  if (!bedRT || bedSize[0] !== bw || bedSize[1] !== bh) {
+    if (bedRT) bedRT.dispose();
+    bedRT = new T.WebGLRenderTarget(bw, bh, { minFilter: T.LinearFilter, magFilter: T.LinearFilter, format: T.RGBAFormat, depthBuffer: false, stencilBuffer: false });
+    bedSize = [bw, bh];
+  }
+  sceneryItems.mead.forEach((m, i) => meadU[i].set(m[0], m[1], m[2], m[3]));
+  const vis = sceneryItems.items.filter((it) => it.ax - it.size * 1.5 < W.vw && it.ay - it.size * 1.5 < W.vh);
+  const n = vis.length;
+  const dataA = new Float32Array(n * 4), typeA = new Float32Array(n * 2);
+  vis.forEach((it, i) => { dataA.set([it.ax, it.ay, it.size, it.rot], i * 4); typeA.set([it.type, it.seed], i * 2); });
+  for (const m of sceneryMeshes) { scn.remove(m); m.geometry.dispose(); }
+  sceneryMeshes = [];
+  const g = new T.InstancedBufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
+  g.setIndex([0, 1, 2, 0, 2, 3]);
+  g.setAttribute('iData', new T.InstancedBufferAttribute(dataA, 4));
+  g.setAttribute('iType', new T.InstancedBufferAttribute(typeA, 2));
+  g.instanceCount = n;
+  scnMats.forEach((mt) => { const m = new T.Mesh(g, mt); m.frustumCulled = false; scn.add(m); sceneryMeshes.push(m); });
+  renderer.setRenderTarget(bedRT);
+  renderer.setClearColor(0x000000, 1); renderer.clear(true, false, false);
+  renderer.render(groundScene, fsCam);
+  renderer.render(scn, fsCam);
+  renderer.setRenderTarget(null); renderer.setClearColor(0x06324a, 1);
+}
+const scn = new T.Scene();
+
+/* ------------------------------------------------------------ water pass */
+const WATER_FS = `
+varying vec2 vUv;
+uniform sampler2D uSim; uniform sampler2D uBed; uniform vec2 uTexel; uniform float uTime; uniform vec3 uVortex;
+${G_NOISE}
+${G_SHORE}
+${G_WATER}
+${G_PALM}
+void main(){
+  vec2 p=(vUv-.5)*uView;
+  vec2 a=cornerFrame(p); float r=length(a); float th=atan(a.y,a.x);
+  float d=r-shoreRad(th);
+  vec2 radW=vec2(a.x,-a.y)/max(r,1e-3);
+  vec2 vv=p-uVortex.xy; float vr=length(vv); float vs=uVortex.z;
+  float tw=vs*2.6*exp(-vr*vr/5.5); float ct=cos(tw), st=sin(tw);
+  vec2 pw=uVortex.xy+mat2(ct,-st,st,ct)*vv;
+  vec4 sim=texture2D(uSim,vUv);
+  vec2 tx=vec2(uTexel.x,0.), ty=vec2(0.,uTexel.y);
+  float hx=texture2D(uSim,vUv+tx).r-texture2D(uSim,vUv-tx).r;
+  float hy=texture2D(uSim,vUv+ty).r-texture2D(uSim,vUv-ty).r;
+  vec2 gS=vec2(hx,hy)*3.0;
+  float sw0=swellH(d,th); float dsw=(swellH(d+0.06,th)-swellH(d-0.06,th))/0.12;
+  vec2 g=gS+radW*dsw*0.2;
+  float w; float run=swashRun(th,w); float wf=d+run;
+  float cov=smoothstep(-0.03,0.08,wf);
+  float film=0.05+0.09*(1.-smoothstep(0.3,1.,w));
+  float D=depthFn(d)+film*smoothstep(0.,0.5,wf)*(1.-0.7*smoothstep(0.,2.5,d));
+  float fun=vs*exp(-vr*vr/1.9);
+  D+=2.4*fun;
+  vec2 off=-g*min(D,3.0)*0.26;
+  vec2 pb=pw+off;
+  vec3 bed=texture2D(uBed,pb/uView+.5).rgb;
+  float sh=palmShadow(a,uTime);
+  float cau=caustic(pb*0.16+g*0.3,uTime*0.55)*0.65+caustic(pb*0.27+3.1+g*0.45,uTime*0.8+5.)*0.5;
+  float cauK=(1.-exp(-D*5.))*exp(-D*0.8)*(1.-0.65*uRain);
+  vec3 bedW=bed*(1.+cau*cauK*2.0);
+  bedW*=1.-0.42*sh;
+  vec3 wcol=underwater(bedW,D);
+  wcol*=1.+dot(g,vec2(-0.6,0.6))*1.5;
+  float crest=smoothstep(0.1,0.5,sw0)*smoothstep(0.,1.,d);
+  wcol+=vec3(0.05,0.15,0.13)*crest*(1.-sh*0.6);
+  float gm=dot(g,g);
+  wcol=mix(wcol,vec3(0.80,0.93,1.0)*(1.-0.35*sh),clamp(0.02+gm*2.6,0.,0.35));
+  vec3 nn=normalize(vec3(-g,1.));
+  vec3 Hh=normalize(vec3(-0.473,0.521,0.710)+vec3(0.,0.,1.));
+  float spec=pow(max(dot(nn,Hh),0.),160.)*(1.-0.85*uRain)*(1.-sh);
+  wcol+=vec3(1.,.95,.82)*spec*1.2;
+  wcol*=1.-0.15*sh;
+  float vang=atan(vv.y,vv.x);
+  float spir=fract(vang/6.28318531*3.+1.6*log(vr+0.35)-uTime*0.35);
+  float arm=smoothstep(0.78,0.97,spir)*smoothstep(0.,0.6,vr)*exp(-vr*0.32)*vs;
+  wcol=mix(wcol,vec3(.9,.97,1.),arm*0.38*(0.5+0.5*vnoise(vv*3.+uTime)));
+  // sand: dry and wet
+  vec3 dry=bed*vec3(1.05,1.03,1.0)*(1.-0.5*sh);
+  float wetv=sim.b;
+  vec3 wetc=bed*vec3(0.66,0.62,0.60)*(1.-0.5*sh);
+  float gl=0.5+0.5*vnoise(p*6.);
+  wetc+=vec3(0.65,0.8,0.9)*wetv*(0.10+0.18*gl)*(1.-0.6*sh);
+  vec2 sn=vec2(vnoise(p*14.)-0.5,vnoise(p*14.+7.)-0.5)*0.55;
+  float sg=pow(max(dot(normalize(vec3(-sn,1.)),Hh),0.),60.);
+  wetc+=vec3(1.,.95,.85)*sg*wetv*0.5*(1.-sh);
+  vec3 sand=mix(dry,wetc,smoothstep(0.05,0.7,wetv));
+  vec3 col=mix(sand,wcol,cov);
+  float edge=smoothstep(0.,0.04,wf)*(1.-smoothstep(0.04,0.2,wf))*(1.-smoothstep(0.,0.8,d));
+  col*=1.-0.10*edge;
+  // foam: breakers, swash lace and residue
+  float psi=d/uLambda+uCycle+swOff(th);
+  float fr=fract(psi+0.02);
+  float zone=smoothstep(3.4,1.6,d)*smoothstep(-0.1,0.25,d);
+  float fn=fbm(a*2.6+vec2(0.,uTime*0.15));
+  float brk=exp(-fr*10.0)*zone*(1.-0.6*uCalm);
+  brk=smoothstep(0.3,0.7,brk*1.3+(fn-0.5)*0.8);
+  float band=exp(-max(wf,0.)/0.55)*smoothstep(0.,0.05,wf);
+  float rush=1.-smoothstep(0.28,0.8,w);
+  float dens=(band*(0.5+0.6*rush)+sim.a*0.9)*(1.-smoothstep(0.4,1.2,d));
+  float web=smoothstep(0.64,0.92,ridged(a*4.3+vec2(uTime*0.05,0.)));
+  float foamS=clamp(smoothstep(0.5,0.85,dens)+web*smoothstep(0.08,0.5,dens)*0.9,0.,1.);
+  float foam=max(brk*cov*0.85,foamS);
+  col=mix(col,vec3(.97,.99,1.)*(1.-0.35*sh),foam*0.92);
+  col=mix(col,vec3(dot(col,vec3(.3,.5,.2)))*0.92,0.28*uRain);
+  col*=1.-0.16*uRain;
+  col+=(hash21(gl_FragCoord.xy)-.5)/255.;
+  gl_FragColor=vec4(col,1.);
+}`;
+const waterUniforms = { uSim: { value: null }, uBed: { value: null }, uTexel: { value: new T.Vector2() }, uTime: U.uTime, uVortex: { value: new T.Vector3(0, 0, 0) },
+  uView: U.uView, uShoreR: U.uShoreR, uCycle: U.uCycle, uCalm: U.uCalm, uLambda: U.uLambda, uRain: U.uRain, uPalmBase: U.uPalmBase, uPalmCrown: U.uPalmCrown };
+const waterMesh = new T.Mesh(quadGeo, new T.ShaderMaterial({ vertexShader: FS_VERT, fragmentShader: WATER_FS, uniforms: waterUniforms, depthTest: false, depthWrite: false }));
+waterMesh.frustumCulled = false; waterMesh.renderOrder = -10; scene.add(waterMesh);
+
+/* ----------------------------------------------- glitter and ring overlay */
+const ringsU = []; for (let i = 0; i < 10; i++) ringsU.push(new T.Vector4(0, 0, 0, 0));
+const OVER_FS = `
+varying vec2 vUv;
+uniform sampler2D uSim; uniform vec2 uTexel; uniform float uTime; uniform vec4 uRings[10]; uniform float uGlint; uniform float uRain;
+${G_NOISE}
+${G_SHORE}
+${G_PALM}
+float fN(vec2 x){ return vnoise(x)+0.5*vnoise(x*2.13+4.7); }
+void main(){
+  vec2 p=(vUv-.5)*uView; vec2 a=cornerFrame(p); float r=length(a); float th=atan(a.y,a.x);
+  float d=r-shoreRad(th); float w; float run=swashRun(th,w); float wf=d+run;
+  float cov=smoothstep(0.05,0.4,wf);
+  if(cov<0.003){ gl_FragColor=vec4(0.); return; }
+  vec2 radW=vec2(a.x,-a.y)/max(r,1e-3);
+  vec2 tx=vec2(uTexel.x,0.), ty=vec2(0.,uTexel.y);
+  vec2 gS=vec2(texture2D(uSim,vUv+tx).r-texture2D(uSim,vUv-tx).r, texture2D(uSim,vUv+ty).r-texture2D(uSim,vUv-ty).r)*3.0;
+  vec2 gW=radW*(swellH(d+0.06,th)-swellH(d-0.06,th))/0.12*0.2;
+  vec2 q=p*6.5; vec2 e=vec2(0.08,0.); vec2 tt=vec2(uTime*0.7,uTime*0.45);
+  vec2 gf=vec2(fN(q+tt+e.xy)-fN(q+tt-e.xy), fN(q+tt+e.yx)-fN(q+tt-e.yx))*1.8;
+  vec2 n=gS+gW+gf;
+  float s=length(n-vec2(0.277,-0.305));
+  float spark=smoothstep(0.055,0.0,s); spark*=spark;
+  float sh=palmShadow(a,uTime);
+  float I=spark*uGlint*(1.-0.9*sh)*cov*(1.-0.85*uRain)*(1.-0.5*uCalm);
+  vec3 col=vec3(1.0,0.96,0.86)*I*1.5;
+  for(int i=0;i<10;i++){ vec4 rg=uRings[i]; if(rg.w<=0.001) continue;
+    float dd=length(p-rg.xy);
+    float band=smoothstep(0.075,0.0,abs(dd-rg.z)-0.035)*rg.w;
+    float blob=smoothstep(rg.z*0.75,0.0,dd)*rg.w*0.18;
+    col+=vec3(0.82,0.96,1.0)*(band*0.42+blob)*cov; }
+  gl_FragColor=vec4(col,1.);
+}`;
+const overUniforms = { uSim: { value: null }, uTexel: waterUniforms.uTexel, uTime: U.uTime, uRings: { value: ringsU }, uGlint: { value: 1 },
+  uView: U.uView, uShoreR: U.uShoreR, uCycle: U.uCycle, uCalm: U.uCalm, uLambda: U.uLambda, uRain: U.uRain, uPalmBase: U.uPalmBase, uPalmCrown: U.uPalmCrown };
+const overMesh = new T.Mesh(quadGeo, new T.ShaderMaterial({ vertexShader: FS_VERT, fragmentShader: OVER_FS, uniforms: overUniforms, depthTest: false, depthWrite: false,
+  transparent: true, blending: T.AdditiveBlending }));
+overMesh.frustumCulled = false; overMesh.renderOrder = 100; scene.add(overMesh);
+
+/* =============================================================== creatures */
+const SP = [
+  { name: 'Manta', kind: 'ray', span: 3.1, speed: 1.1, flap: 0.6, amp: 0.2, zc: -1.5, breach: true },
+  { name: 'Spotted Eagle Ray', kind: 'ray', span: 1.9, speed: 1.45, flap: 1.25, amp: 0.23, zc: -1.1, breach: true },
+  { name: 'Blue-spotted Stingray', kind: 'ray', span: 1.35, speed: 0.55, flap: 1.7, amp: 1.0, zc: -0.8, breach: false },
+  { name: 'Moon Jelly', kind: 'jelly', sc: 0.62, period: 1.7, thrust: 0.9, zc: -1.0, hb: 0.48 },
+  { name: 'Sea Nettle', kind: 'jelly', sc: 0.56, period: 1.4, thrust: 1.15, zc: -1.5, hb: 0.8 },
+  { name: 'Scalloped Hammerhead', kind: 'fish', span: 2.1, speed: 1.35, flap: 1.6, amp: 0.06, zc: -1.4, breach: false },
+  { name: 'Bottlenose Dolphin', kind: 'fish', span: 2.6, speed: 1.6, flap: 1.4, amp: 0.07, zc: -1.0, breach: true },
+];
+
+const CREA_COMMON = `
+uniform float uThumb; uniform float uLift; uniform float uTime;
+`;
+
+/* ---- ray geometry --------------------------------------------------- */
+const gauss = (x, s) => Math.exp(-(x * x) / (s * s));
+const RAYGEO = [
+  { NS: 96, NT: 10, yf: (a) => 0.19 - 0.30 * Math.pow(a, 1.5) + 0.075 * gauss(a - 0.14, 0.045), yr: (a) => -0.28 + 0.17 * Math.pow(a, 0.85),
+    thick: 0.05, tail: 0.55, tailW: 0.017, root: -0.25 },
+  { NS: 80, NT: 10, yf: (a) => 0.12 - 0.31 * Math.pow(a, 1.2) + 0.11 * gauss(a, 0.13), yr: (a) => -0.13 - 0.06 * a * a,
+    thick: 0.045, tail: 1.45, tailW: 0.013, root: -0.12 },
+  { NS: 64, NT: 12, yf: (a) => 0.46 * Math.pow(Math.max(0, 1 - Math.pow(a, 2.4)), 1 / 2.2) + 0.04 * gauss(a, 0.12), yr: (a) => -0.46 * Math.pow(Math.max(0, 1 - Math.pow(a, 2.4)), 1 / 2.2) * 0.98,
+    thick: 0.05, tail: 1.25, tailW: 0.034, root: -0.42 },
+];
+function buildRayGeometry(k) {
+  const S = RAYGEO[k]; const pos = [], part = [], ts = [], idx = [];
+  const vtx = (x, y, z, p, s, t) => { pos.push(x, y, z); part.push(p); ts.push(s, t); return pos.length / 3 - 1; };
+  for (let sheet = 0; sheet < 2; sheet++) {
+    const base = pos.length / 3, sg = sheet === 0 ? 1 : -1;
+    for (let i = 0; i <= S.NS; i++) {
+      const s = -1 + 2 * i / S.NS, a = Math.abs(s), yf = S.yf(a), yr = S.yr(a);
+      for (let j = 0; j <= S.NT; j++) {
+        const t = j / S.NT, y = yf + (yr - yf) * t;
+        const bulge = Math.pow(Math.max(0, 1 - a * a), 0.85) * Math.pow(Math.sin(Math.PI * t), 0.6);
+        vtx(s * 0.5, y, sg * S.thick * bulge, sheet, s, 0);
+      }
+    }
+    for (let i = 0; i < S.NS; i++) for (let j = 0; j < S.NT; j++) {
+      const A = base + i * (S.NT + 1) + j, B = A + 1, C = A + (S.NT + 1), D = C + 1;
+      if (sheet === 0) idx.push(A, B, C, C, B, D); else idx.push(A, C, B, C, D, B);
+    }
+  }
+  const NTAIL = 18;
+  for (let sheet = 0; sheet < 2; sheet++) {
+    const base = pos.length / 3;
+    for (let q = 0; q <= NTAIL; q++) {
+      const t = q / NTAIL, y = S.root - t * S.tail, w = S.tailW * Math.pow(1 - t, 0.85) + 0.0025;
+      vtx(-w, y, 0, 2 + sheet, -1, t); vtx(w, y, 0, 2 + sheet, 1, t);
+    }
+    for (let q = 0; q < NTAIL; q++) {
+      const L0 = base + q * 2, R0 = L0 + 1, L1 = L0 + 2, R1 = L0 + 3;
+      if (sheet === 0) idx.push(L0, L1, R0, R0, L1, R1); else idx.push(L0, R0, L1, R0, R1, L1);
+    }
+  }
+  const g = new T.InstancedBufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(new Float32Array(pos), 3));
+  g.setAttribute('aPart', new T.BufferAttribute(new Float32Array(part), 1));
+  g.setAttribute('aTS', new T.BufferAttribute(new Float32Array(ts), 2));
+  g.setIndex(new T.BufferAttribute(new Uint16Array(idx), 1));
+  g.computeVertexNormals();
+  return g;
+}
+
+const RAY_VS = `
+${G_NOISE}
+${G_SHORE}
+${CREA_COMMON}
+attribute float aPart; attribute vec2 aTS;
+attribute vec3 iPos; attribute vec3 iRot; attribute vec4 iMisc; attribute vec4 iSeed;
+varying vec2 vLocal; varying float vPart; varying float vTT; varying float vSeed; varying vec3 vN; varying vec3 vWorld; varying float vShA;
+float bodyDz(vec2 L,float ph,float amp){
+#if SPECIES==2
+  float rr=length(vec2(L.x*2.0,L.y*2.1));
+  return amp*0.06*smoothstep(0.12,0.85,rr)*sin(ph-8.5*rr);
+#else
+  float ax=abs(L.x)*2.0;
+  return amp*pow(ax,1.5)*sin(ph-1.7*ax);
+#endif
+}
+void main(){
+  vec3 L=position; vec3 nb=normal; vec2 gz=vec2(0.);
+  float sc=iMisc.x*(1.0+0.08*max(iPos.z,0.0));
+  if(aPart<1.5){
+    float ph=iMisc.y, amp=iMisc.z;
+    float dz=bodyDz(L.xy,ph,amp); float e=0.012;
+    gz=vec2(bodyDz(L.xy+vec2(e,0.),ph,amp)-bodyDz(L.xy-vec2(e,0.),ph,amp), bodyDz(L.xy+vec2(0.,e),ph,amp)-bodyDz(L.xy-vec2(0.,e),ph,amp))/(2.*e);
+    float ax=abs(L.x);
+    L.x*=sqrt(max(1.0-(dz*dz)/max(ax*ax,0.01),0.55));
+    L.z+=dz;
+  } else {
+    float t=aTS.y;
+    L.x+=TAILLEN*t*t*iMisc.w*TURNK+iSeed.y*TAILLEN*t*sin(iMisc.y*0.55-5.5*t+iSeed.x*6.)*0.12;
+  }
+  nb=normalize(vec3(nb.xy-gz*0.9,nb.z));
+  mat3 R=rotZ(iRot.x)*rotX(iRot.y)*rotY(iRot.z);
+  vec3 w=iPos+R*(L*sc);
+  vLocal=position.xy; vPart=aPart; vTT=aTS.y; vSeed=iSeed.x; vN=R*nb; vWorld=w; vShA=0.;
+#ifdef SHADOW
+  if((aPart>0.5&&aPart<1.5)||aPart>2.5){ gl_Position=vec4(2.,2.,2.,1.); return; }
+  float bz=-depthFn(shoreDist(cornerFrame(w.xy)));
+  float hgt=max(w.z-bz,0.);
+  vec2 sp=w.xy+vec2(0.67,-0.74)*min(hgt*0.5,2.2);
+  vShA=0.3*smoothstep(0.02,0.4,-bz)/(1.+0.12*max(w.z,0.))*(1.-uThumb);
+  gl_Position=projectionMatrix*viewMatrix*vec4(sp,bz+0.02,1.);
+#else
+  vec3 sp=w; sp.y+=(uThumb>0.5?w.z:max(w.z,0.))*uLift;
+  gl_Position=projectionMatrix*viewMatrix*vec4(sp,1.);
+#endif
+}`;
+const RAY_FS = `
+${G_NOISE}
+${G_WATER}
+${CREA_COMMON}
+varying vec2 vLocal; varying float vPart; varying float vTT; varying float vSeed; varying vec3 vN; varying vec3 vWorld; varying float vShA;
+const vec3 SUN3=vec3(-0.473,0.521,0.710);
+vec2 spots(vec2 q,float cell,float prob,float rmin,float rmax,float seed,float ringP){
+  vec2 g=floor(q/cell); vec2 best=vec2(0.);
+  for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){
+    vec2 gc=g+vec2(float(i),float(j)); float h=hash21(gc+seed); if(h>prob) continue;
+    vec2 c=(gc+0.2+0.6*hash22(gc*1.7+seed+3.))*cell; float rad=mix(rmin,rmax,hash21(gc*1.3+seed+9.)); float dd=length(q-c);
+    if(hash21(gc*2.1+seed+5.)<ringP) best.y=max(best.y,1.-smoothstep(rad*0.16,rad*0.3,abs(dd-rad)));
+    else best.x=max(best.x,1.-smoothstep(rad*0.7,rad,dd));
+  }
+  return best;
+}
+vec3 topColor(vec2 L){
+  float ax=abs(L.x)*2.0;
+#if SPECIES==0
+  float nn=fbm(L*14.+vSeed*7.);
+  vec3 c=vec3(0.022,0.026,0.034)+vec3(0.02,0.022,0.028)*nn;
+  c=mix(c,vec3(0.10,0.12,0.15),smoothstep(0.7,1.0,ax)*0.7);
+  vec2 u=vec2(abs(L.x),L.y)-vec2(0.15,0.045);
+  float ca=cos(0.55), sa=sin(0.55);
+  u=vec2(ca*u.x-sa*u.y, sa*u.x+ca*u.y);
+  float e1=length(u/vec2(0.115,0.040))+(nn-0.5)*0.35;
+  float e2=length((u-vec2(-0.012,-0.020))/vec2(0.095,0.032));
+  float pt=smoothstep(1.0,0.82,e1)*(1.-smoothstep(1.0,0.85,e2));
+  c=mix(c,vec3(0.93,0.95,0.96),pt);
+  float mid=smoothstep(0.1,0.0,abs(L.x))*smoothstep(-0.2,0.15,L.y)*0.05; c+=mid;
+  return c;
+#elif SPECIES==1
+  float nn=fbm(L*10.+vSeed*5.);
+  vec3 c=mix(vec3(0.045,0.055,0.085),vec3(0.14,0.15,0.17),smoothstep(0.55,1.0,ax)*0.6)+0.03*nn;
+  c=mix(c,vec3(0.10,0.11,0.13),smoothstep(0.1,0.2,L.y)*smoothstep(0.2,0.0,ax)*0.5);
+  vec2 sp=spots(L+vec2(0.31,0.17),0.075,0.66,0.007,0.016,vSeed*3.,0.34);
+  float mask=smoothstep(0.95,0.8,ax)*smoothstep(-0.2,-0.12,L.y+0.08*ax*0.0);
+  c=mix(c,vec3(0.92,0.94,0.95),clamp(sp.x+sp.y,0.,1.)*mask);
+  return c;
+#else
+  float nn=fbm(L*9.+vSeed*5.), n2=fbm(L*28.+3.);
+  vec3 c=mix(vec3(0.66,0.54,0.36),vec3(0.48,0.38,0.25),smoothstep(0.35,0.7,nn));
+  c*=0.88+0.25*n2;
+  vec2 sp=spots(L+vec2(0.17,0.29),0.066,0.62,0.007,0.017,vSeed*3.,0.0);
+  c=mix(c,vec3(0.05,0.10,0.18),smoothstep(0.0,0.8,sp.x*1.3)*0.0);
+  vec2 sp2=spots(L+vec2(0.17,0.29),0.066,0.62,0.0095,0.021,vSeed*3.,0.0);
+  c=mix(c,vec3(0.07,0.13,0.2),sp2.x*0.55);
+  c=mix(c,vec3(0.12,0.58,1.0)*1.15,sp.x);
+  vec2 q=vec2(abs(L.x),L.y);
+  float eye=1.-smoothstep(0.014,0.019,length(q-vec2(0.085,0.31)));
+  float eyeR=1.-smoothstep(0.02,0.026,length(q-vec2(0.085,0.31)));
+  c=mix(c,vec3(0.75,0.6,0.25),eyeR); c=mix(c,vec3(0.03,0.03,0.03),eye);
+  vec2 s2=q-vec2(0.122,0.23); s2=vec2(s2.x*0.9-s2.y*0.45,s2.x*0.45+s2.y*0.9);
+  float spi=1.-smoothstep(0.7,1.0,length(s2/vec2(0.022,0.034)));
+  float spr=1.-smoothstep(0.9,1.25,length(s2/vec2(0.03,0.044)));
+  c=mix(c,vec3(0.86,0.74,0.5),spr*0.8); c=mix(c,vec3(0.06,0.04,0.03),spi);
+  return c;
+#endif
+}
+vec3 bellyColor(vec2 L){
+  float ax=abs(L.x)*2.0;
+#if SPECIES==0
+  vec3 c=vec3(0.94,0.96,0.98);
+  vec2 sp=spots(L*1.0+vec2(0.2,0.1),0.062,0.5,0.005,0.012,vSeed*3.,0.0);
+  float zone=smoothstep(0.55,0.35,ax)*smoothstep(-0.26,-0.1,L.y)*smoothstep(0.1,-0.02,L.y);
+  c=mix(c,vec3(0.08,0.09,0.12),sp.x*zone);
+  c=mix(c,vec3(0.55,0.60,0.66),smoothstep(0.78,1.0,ax)*0.55);
+  c=mix(c,vec3(0.06,0.06,0.08),(1.-smoothstep(0.0,0.03,length(vec2(L.x*0.8,L.y-0.12))))*0.9);
+  float gil=smoothstep(0.02,0.0,abs(fract(L.y*38.)-0.5)-0.44)*step(0.06,abs(L.x))*step(abs(L.x),0.2)*step(-0.02,L.y)*step(L.y,0.1);
+  c=mix(c,vec3(0.3,0.33,0.38),gil*0.6);
+  return c;
+#elif SPECIES==1
+  vec3 c=vec3(0.95,0.96,0.97);
+  c=mix(c,vec3(0.45,0.5,0.58),smoothstep(0.8,1.0,ax)*0.7);
+  return c;
+#else
+  vec3 c=vec3(0.94,0.88,0.77);
+  c=mix(c,vec3(0.6,0.5,0.36),smoothstep(0.82,1.0,ax)*0.6);
+  return c;
+#endif
+}
+vec3 tailColor(float t){
+#if SPECIES==2
+  float band=step(0.5,fract(t*9.0+0.2));
+  return mix(vec3(0.60,0.48,0.32),vec3(0.14,0.10,0.07),band);
+#elif SPECIES==1
+  return mix(vec3(0.07,0.075,0.09),vec3(0.2,0.2,0.22),smoothstep(0.7,1.0,t));
+#else
+  return vec3(0.03,0.035,0.045);
+#endif
+}
+void main(){
+#ifdef SHADOW
+  gl_FragColor=vec4(0.0,0.03,0.05,vShA); return;
+#else
+  vec3 n=normalize(vN); vec3 col;
+  if(vPart>1.5) col=tailColor(vTT); else if(vPart<0.5) col=topColor(vLocal); else col=bellyColor(vLocal);
+  float diff=clamp(dot(n,SUN3),0.,1.);
+  col*=0.42+0.66*diff;
+  float air=smoothstep(-0.15,0.08,vWorld.z)*(1.-uThumb);
+  vec3 H=normalize(SUN3+vec3(0.,0.,1.));
+  col+=pow(max(dot(n,H),0.),40.)*0.3*air;
+  col+=pow(max(dot(n,H),0.),12.)*0.05*uThumb;
+  if(uThumb<0.5){
+    float D=max(0.,-vWorld.z);
+    float cau=caustic(vWorld.xy*0.16,uTime*0.6);
+    col*=1.+cau*0.9*exp(-D*0.5)*(1.-air)*(1.-0.6*uRain);
+    col=underwater(col,D*0.55);
+  }
+  gl_FragColor=vec4(col,1.);
+#endif
+}`;
+
+/* ---- jelly geometry ------------------------------------------------- */
+function buildBellGeometry(hb) {
+  const NR = 16, NA = 48, PHI = 1.5; const pos = [], bel = [], idx = [];
+  for (let m = 0; m <= NR; m++) {
+    const t = m / NR, ph = t * PHI; const fl = smooth(0.86, 1, t);
+    const rad = Math.sin(ph) * (1 + 0.12 * fl);
+    const z = (Math.cos(ph) - Math.cos(PHI)) * hb - 0.06 * fl;
+    for (let n = 0; n <= NA; n++) {
+      const al = n / NA * TAU;
+      pos.push(rad * Math.cos(al), rad * Math.sin(al), z); bel.push(t, al);
+    }
+  }
+  for (let m = 0; m < NR; m++) for (let n = 0; n < NA; n++) {
+    const A = m * (NA + 1) + n, B = A + 1, C = A + NA + 1, D = C + 1; idx.push(A, C, B, B, C, D);
+  }
+  const g = new T.InstancedBufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(new Float32Array(pos), 3));
+  g.setAttribute('aBell', new T.BufferAttribute(new Float32Array(bel), 2));
+  g.setIndex(new T.BufferAttribute(new Uint16Array(idx), 1));
+  return g;
+}
+const BELL_VS = `
+${G_NOISE}
+${G_SHORE}
+${CREA_COMMON}
+attribute vec2 aBell; attribute vec3 iPos; attribute vec3 iRot; attribute vec4 iMisc;
+uniform float uBellH; uniform float uLobes;
+varying vec2 vPlan; varying float vT; varying float vAl; varying vec3 vN; varying vec3 vWorld; varying float vSeed; varying float vShA;
+void main(){
+  float t=aBell.x, al=aBell.y; float sc=iMisc.x*(1.0+0.08*max(iPos.z,0.0)); float c=iMisc.y;
+  vec3 L=position; vec3 nL=normalize(vec3(position.xy,position.z/(uBellH*uBellH)));
+  float kr=1.0-0.30*c*(0.3+0.7*t); float kz=1.0+0.32*c;
+  L.xy*=kr; L.z=L.z*kz-0.10*c*t;
+  float lobe=1.0+(uLobes>0.?0.04*sin(al*uLobes+iMisc.z*6.)*t:0.)+0.02*sin(al*3.+uTime*1.5+iMisc.z*9.)*t*(1.0-c);
+  L.xy*=lobe;
+  mat3 R=rotZ(iRot.x)*rotX(-iRot.y)*rotY(iRot.z);
+  vec3 w=iPos+R*(L*sc);
+  vPlan=position.xy; vT=t; vAl=al; vN=R*nL; vWorld=w; vSeed=iMisc.z; vShA=0.;
+#ifdef SHADOW
+  float bz=-depthFn(shoreDist(cornerFrame(w.xy)));
+  float hgt=max(w.z-bz,0.);
+  vec2 sp=w.xy+vec2(0.67,-0.74)*min(hgt*0.5,2.2);
+  vShA=0.045*smoothstep(0.02,0.4,-bz)/(1.+0.12*max(w.z,0.))*(1.-uThumb);
+  gl_Position=projectionMatrix*viewMatrix*vec4(sp,bz+0.02,1.);
+#else
+  vec3 sp=w; sp.y+=(uThumb>0.5?w.z:max(w.z,0.))*uLift;
+  gl_Position=projectionMatrix*viewMatrix*vec4(sp,1.);
+#endif
+}`;
+const BELL_FS = `
+${G_NOISE}
+${G_WATER}
+${CREA_COMMON}
+varying vec2 vPlan; varying float vT; varying float vAl; varying vec3 vN; varying vec3 vWorld; varying float vSeed; varying float vShA;
+void main(){
+#ifdef SHADOW
+  gl_FragColor=vec4(0.0,0.03,0.05,vShA); return;
+#else
+  vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n;
+  float fres=pow(1.0-abs(n.z),2.0);
+  float rad=length(vPlan); float aa=atan(vPlan.y,vPlan.x);
+  vec3 col; float alpha;
+#if JELLY==0
+  col=vec3(0.80,0.88,1.0); alpha=0.17+0.5*fres;
+  float c1=smoothstep(0.016,0.004,abs(sin(aa*4.))*rad)*smoothstep(0.2,0.3,rad)*step(rad,0.93);
+  float c2=smoothstep(0.012,0.003,abs(cos(aa*4.))*rad)*step(0.55,rad)*step(rad,0.9);
+  float c3=smoothstep(0.014,0.004,abs(rad-0.9));
+  float can=clamp(c1+c2*0.7+c3*0.8,0.,1.);
+  col=mix(col,vec3(1.0,0.86,0.93),can*0.7); alpha=max(alpha,can*0.42);
+  float gon=0.;
+  for(int k=0;k<4;k++){
+    float b=0.7854+1.5708*float(k); vec2 cK=0.40*vec2(cos(b),sin(b)); vec2 u=vPlan-cK;
+    float dist=abs(length(u)-0.145); float cg=dot(normalize(u+0.0001),-cK/0.4); float open=smoothstep(0.5,0.78,cg);
+    gon=max(gon,smoothstep(0.05,0.022,dist)*(1.-open));
+    gon=max(gon,smoothstep(0.145,0.0,length(u))*0.14);
+  }
+  col=mix(col,vec3(0.96,0.40,0.62),gon); alpha=max(alpha,gon*0.88);
+  float st=smoothstep(0.1,0.0,rad)*0.35; col=mix(col,vec3(1.0,0.82,0.9),st); alpha=max(alpha,st*0.6);
+  alpha+=smoothstep(0.88,1.0,vT)*0.22; col=mix(col,vec3(0.95,0.9,1.0),smoothstep(0.9,1.0,vT)*0.5);
+#else
+  col=vec3(0.97,0.66,0.25); alpha=0.34+0.5*fres;
+  float stp=smoothstep(0.82,0.97,abs(cos(aa*8.)))*smoothstep(0.22,0.5,rad);
+  col=mix(col,vec3(0.56,0.15,0.06),stp); alpha=max(alpha,stp*0.8);
+  float cap=smoothstep(0.35,0.0,rad); col=mix(col,vec3(0.72,0.36,0.12),cap*0.6); alpha=max(alpha,cap*0.55);
+  float vein=smoothstep(0.02,0.0,abs(rad-0.62))*0.3; col=mix(col,vec3(0.7,0.25,0.1),vein);
+  alpha+=smoothstep(0.9,1.0,vT)*0.25;
+#endif
+  if(!gl_FrontFacing){ col*=0.8; alpha*=0.7; }
+  if(uThumb<0.5){
+    float D=max(0.,-vWorld.z);
+    float cau=caustic(vWorld.xy*0.16,uTime*0.6);
+    col*=1.+cau*0.5*exp(-D*0.5);
+    col=mix(col,waterBody(D),0.42*(1.-exp(-D*0.45)));
+    alpha*=mix(1.0,0.78,1.-exp(-D*0.3));
+  }
+  gl_FragColor=vec4(col,clamp(alpha,0.,0.95)*iFade);
+#endif
+}`.replace('iFade', '1.0');
+
+/* ---- tentacle ribbons ------------------------------------------------ */
+const MAXC = 28, MAXP = 12, RIB_VPJ = MAXC * MAXP * 2, RIB_IPJ = MAXC * (MAXP - 1) * 6;
+const RIB_VS = `
+attribute vec4 aCol; attribute vec3 aInfo;
+${CREA_COMMON}
+varying vec4 vCol; varying vec3 vInfo; varying float vZ;
+void main(){ vCol=aCol; vInfo=aInfo; vZ=position.z; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`;
+const RIB_FS = `
+${G_NOISE}
+${G_WATER}
+${CREA_COMMON}
+varying vec4 vCol; varying vec3 vInfo; varying float vZ;
+void main(){
+  float u=vInfo.x, v=abs(vInfo.y);
+  float edge=vInfo.z>0.5 ? smoothstep(1.0,0.55+0.25*sin(u*38.),v) : smoothstep(1.0,0.35,v);
+  float a=vCol.a*edge*(1.0-0.55*smoothstep(0.55,1.0,u));
+  vec3 col=vCol.rgb;
+  if(vInfo.z>0.5) col*=0.85+0.25*smoothstep(0.7,0.0,v);
+  if(uThumb<0.5){
+    float D=max(0.,-vZ);
+    col=mix(col,waterBody(D),0.4*(1.-exp(-D*0.45)));
+    a*=mix(1.0,0.75,1.-exp(-D*0.3));
+  }
+  gl_FragColor=vec4(col,a);
+}`;
+function makeRibbons(maxJ) {
+  const g = new T.BufferGeometry();
+  const pos = new T.BufferAttribute(new Float32Array(maxJ * RIB_VPJ * 3), 3).setUsage(T.DynamicDrawUsage);
+  const col = new T.BufferAttribute(new Float32Array(maxJ * RIB_VPJ * 4), 4).setUsage(T.DynamicDrawUsage);
+  const inf = new T.BufferAttribute(new Float32Array(maxJ * RIB_VPJ * 3), 3).setUsage(T.DynamicDrawUsage);
+  g.setAttribute('position', pos); g.setAttribute('aCol', col); g.setAttribute('aInfo', inf);
+  const idx = new Uint16Array(maxJ * RIB_IPJ); let k = 0;
+  for (let j = 0; j < maxJ; j++) for (let c = 0; c < MAXC; c++) for (let i = 0; i < MAXP - 1; i++) {
+    const v0 = j * RIB_VPJ + (c * MAXP + i) * 2;
+    idx[k++] = v0; idx[k++] = v0 + 1; idx[k++] = v0 + 2; idx[k++] = v0 + 1; idx[k++] = v0 + 3; idx[k++] = v0 + 2;
+  }
+  g.setIndex(new T.BufferAttribute(idx, 1)); g.setDrawRange(0, 0);
+  return { g, pos, col, inf, maxJ };
+}
+
+/* ---- creature materials --------------------------------------------- */
+const sharedCreatureU = () => ({ uTime: U.uTime, uLift: U.uLift, uThumb: { value: 0 }, uRain: U.uRain, uView: U.uView, uShoreR: U.uShoreR, uCycle: U.uCycle, uCalm: U.uCalm, uLambda: U.uLambda });
+function rayMaterial(k, mode) {
+  const defs = { SPECIES: k, TAILLEN: RAYGEO[k].tail.toFixed(3), TURNK: (k === 1 ? 0.35 : 0.5).toFixed(3) };
+  if (mode === 'shadow') defs.SHADOW = 1;
+  const u = sharedCreatureU();
+  if (mode === 'thumb') { u.uThumb = { value: 1 }; u.uTime = { value: 2.0 }; u.uLift = { value: LIFT }; u.uRain = { value: 0 }; }
+  return new T.ShaderMaterial({ vertexShader: RAY_VS, fragmentShader: RAY_FS, defines: defs, uniforms: u, transparent: mode === 'shadow', depthWrite: mode !== 'shadow', depthTest: true });
+}
+function bellMaterial(k, mode) {
+  const defs = { JELLY: k }; if (mode === 'shadow') defs.SHADOW = 1;
+  const u = sharedCreatureU(); u.uBellH = { value: SP[3 + k].hb }; u.uLobes = { value: k === 1 ? 8 : 0 };
+  if (mode === 'thumb') { u.uThumb = { value: 1 }; u.uTime = { value: 2.0 }; u.uRain = { value: 0 }; u.uLift = { value: LIFT }; }
+  return new T.ShaderMaterial({ vertexShader: BELL_VS, fragmentShader: BELL_FS, defines: defs, uniforms: u, transparent: true, depthWrite: false, depthTest: true, side: T.DoubleSide });
+}
+function ribbonMaterial(mode) {
+  const u = sharedCreatureU(); if (mode === 'thumb') { u.uThumb = { value: 1 }; u.uTime = { value: 2.0 }; u.uRain = { value: 0 }; u.uLift = { value: LIFT }; }
+  return new T.ShaderMaterial({ vertexShader: RIB_VS, fragmentShader: RIB_FS, uniforms: u, transparent: true, depthWrite: false, depthTest: true, side: T.DoubleSide });
+}
+
+/* ---- instanced groups -------------------------------------------------- */
+const RAY_ATTRS = { iPos: 3, iRot: 3, iMisc: 4, iSeed: 4 };
+const BELL_ATTRS = { iPos: 3, iRot: 3, iMisc: 4 };
+function makeGroup(sp, base, attrs) {
+  const g = new T.InstancedBufferGeometry();
+  for (const k in base.attributes) g.setAttribute(k, base.attributes[k]);
+  g.setIndex(base.index);
+  const A = {};
+  for (const k in attrs) { A[k] = new T.InstancedBufferAttribute(new Float32Array(MAX_CREATURES * attrs[k]), attrs[k]).setUsage(T.DynamicDrawUsage); g.setAttribute(k, A[k]); }
+  g.instanceCount = 0;
+  return { sp, geo: g, A, list: [] };
+}
+const groups = [];
+const rayBases = [0, 1, 2].map(buildRayGeometry);
+const bellBases = [0, 1].map((k) => buildBellGeometry(SP[3 + k].hb));
+for (let k = 0; k < 3; k++) {
+  const grp = makeGroup(k, rayBases[k], RAY_ATTRS); groups.push(grp);
+  const m = new T.Mesh(grp.geo, rayMaterial(k, 'main')); m.frustumCulled = false; m.renderOrder = 0; scene.add(m);
+  const s = new T.Mesh(grp.geo, rayMaterial(k, 'shadow')); s.frustumCulled = false; s.renderOrder = 1; scene.add(s);
+}
+const ribbons = makeRibbons(MAX_CREATURES);
+const ribMesh = new T.Mesh(ribbons.g, ribbonMaterial('main')); ribMesh.frustumCulled = false; ribMesh.renderOrder = 3; scene.add(ribMesh);
+for (let k = 0; k < 2; k++) {
+  const grp = makeGroup(3 + k, bellBases[k], BELL_ATTRS); groups.push(grp);
+  const m = new T.Mesh(grp.geo, bellMaterial(k, 'main')); m.frustumCulled = false; m.renderOrder = 4; scene.add(m);
+  const s = new T.Mesh(grp.geo, bellMaterial(k, 'shadow')); s.frustumCulled = false; s.renderOrder = 1; scene.add(s);
+}
+
+/* ---- fish (shark + dolphin): tube body + fin sheets ---------------------- */
+const FISHDEF = [
+  { RX: 0.056, RZ: 0.066, dz: 0, tab: [[0, 0.14], [0.04, 0.34], [0.12, 0.6], [0.24, 0.88], [0.38, 1], [0.5, 0.9], [0.65, 0.6], [0.8, 0.32], [0.92, 0.15], [1, 0.11]] },
+  { RX: 0.072, RZ: 0.078, dz: -0.014, tab: [[0, 0], [0.02, 0.12], [0.09, 0.2], [0.14, 0.5], [0.22, 0.85], [0.34, 1], [0.5, 0.92], [0.66, 0.62], [0.8, 0.3], [0.9, 0.16], [1, 0.12]] },
+];
+function shapeAt(tab, t) {
+  t = clamp(t, 0, 1); let i = 0; while (i < tab.length - 2 && t > tab[i + 1][0]) i++;
+  const p0 = tab[Math.max(i - 1, 0)][1], p1 = tab[i][1], p2 = tab[i + 1][1], p3 = tab[Math.min(i + 2, tab.length - 1)][1];
+  const k = (t - tab[i][0]) / (tab[i + 1][0] - tab[i][0]);
+  const v = 0.5 * ((2 * p1) + (-p0 + p2) * k + (2 * p0 - 5 * p1 + 4 * p2 - p3) * k * k + (-p0 + 3 * p1 - 3 * p2 + p3) * k * k * k);
+  return Math.max(0, v);
+}
+function buildFishGeometry(k) {
+  const D = FISHDEF[k], pos = [], part = [], bb = [], idx = [];
+  const yb = (t) => 0.5 - 0.96 * t, sh = (t) => shapeAt(D.tab, t);
+  const tOf = (y) => (0.5 - y) / 0.96;
+  const zb = (y) => D.RZ * sh(tOf(y)) * 0.9 + D.dz, xb = (y) => D.RX * sh(tOf(y));
+  const NR = 60, NA = 18;
+  for (let j = 0; j <= NR; j++) {
+    const t = j / NR, s = sh(t), rx = D.RX * s, rz = D.RZ * s, y = yb(t), cz = D.dz * (1 - smooth(0, 0.22, t)) * (k === 1 ? 1 : 0);
+    for (let a = 0; a < NA; a++) {
+      const th = a / NA * TAU; let z = rz * Math.cos(th); if (k === 0 && z < 0) z *= 0.85;
+      pos.push(rx * Math.sin(th), y, z + cz); part.push(0); bb.push(t, Math.cos(th), Math.sin(th));
+    }
+  }
+  for (let j = 0; j < NR; j++) for (let a = 0; a < NA; a++) {
+    const A = j * NA + a, B = j * NA + (a + 1) % NA, C = (j + 1) * NA + a, Dd = (j + 1) * NA + (a + 1) % NA;
+    idx.push(A, C, B, B, C, Dd);
+  }
+  const sheet = (fn, NU, NV, pid) => {
+    for (let copy = 0; copy < 2; copy++) {
+      const base = pos.length / 3;
+      for (let i = 0; i <= NU; i++) for (let j = 0; j <= NV; j++) { const r = fn(i / NU, j / NV); pos.push(r[0], r[1], r[2]); part.push(pid); bb.push(r[3], r[4], 0); }
+      for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) {
+        const A = base + i * (NV + 1) + j, B = A + 1, C = A + NV + 1, Dd = C + 1;
+        if (copy === 0) idx.push(A, C, B, B, C, Dd); else idx.push(A, B, C, B, Dd, C);
+      }
+    }
+  };
+  if (k === 0) {
+    sheet((u, v) => { const y0 = yb(0.3), y1 = yb(0.47), yF = y0 - 0.1 * u * u, yTip = y0 - 0.1, yR = y1 + (yTip - 0.014 - y1) * Math.pow(u, 0.7);
+      const y = yF + (yR - yF) * v, yBase = y0 + (y1 - y0) * v; return [0, y, zb(yBase) - 0.01 + u * 0.17, u, v]; }, 9, 6, 1);
+    for (const s of [-1, 1]) sheet((u, v) => { const y0 = yb(0.27), xr = s * xb(y0) * 0.75, yF = y0 - 0.12 * u, c = 0.12 * (1 - 0.8 * u);
+      return [xr + s * u * 0.22, yF - c * v, -0.012 - u * 0.035, u, v]; }, 8, 4, 2);
+    for (const s of [-1, 1]) sheet((u, v) => { const y0 = yb(0.6), xr = s * xb(y0) * 0.7, yF = y0 - 0.03 * u, c = 0.055 * (1 - 0.6 * u);
+      return [xr + s * u * 0.07, yF - c * v, -0.02 - u * 0.012, u, v]; }, 4, 3, 4);
+    sheet((u, v) => { const y0 = yb(0.64), y1 = yb(0.71), yF = y0 - 0.03 * u, yR = y1 + (y0 - 0.04 - y1) * u, yBase = y0 + (y1 - y0) * v;
+      return [0, yF + (yR - yF) * v, zb(yBase) - 0.005 + u * 0.035, u, v]; }, 4, 3, 4);
+    sheet((u01, v) => { const u = u01 * 2 - 1, a = Math.abs(u), yp = yb(1) + 0.04, yF = yp - (u > 0 ? 0.22 : 0.12) * Math.pow(a, 1.3), c = 0.085 * Math.pow(1 - a, 0.8) + 0.012;
+      return [0, yF - c * v, u > 0 ? u * 0.27 : u * 0.1, a, v]; }, 18, 4, 3);
+    // cephalofoil: flat T-shaped hammer with the eyes on the outer tips
+    sheet((u01, v) => { const u = u01 * 2 - 1, a = Math.abs(u), yF = 0.53 - 0.055 * a * a - 0.012 * Math.exp(-Math.pow(a / 0.1, 2)), yR = 0.405 - 0.075 * Math.pow(a, 1.3);
+      return [u * 0.16, yF + (yR - yF) * v, 0.004 - 0.014 * a * a + 0.012 * (1 - a), a, v]; }, 20, 5, 5);
+  } else {
+    sheet((u, v) => { const y0 = yb(0.4), y1 = yb(0.53), yF = y0 - 0.10 * u * u, yTip = y0 - 0.10, yR = y1 + (yTip - 0.012 - y1) * Math.pow(u, 0.65),
+      yBase = y0 + (y1 - y0) * v; return [0, yF + (yR - yF) * v, zb(yBase) - 0.01 + u * 0.105, u, v]; }, 8, 6, 1);
+    for (const s of [-1, 1]) sheet((u, v) => { const y0 = yb(0.27), xr = s * xb(y0) * 0.8, yF = y0 - 0.095 * u, c = 0.085 * (1 - 0.88 * Math.pow(u, 0.9));
+      return [xr + s * u * 0.17, yF - c * v, -0.02 - u * 0.045, u, v]; }, 8, 4, 2);
+    sheet((u01, v) => { const u = u01 * 2 - 1, a = Math.abs(u), yp = yb(1) + 0.035, yF = yp - 0.075 * Math.pow(a, 1.1),
+      c = (0.085 * (1 - Math.pow(a, 1.5)) + 0.012) * (0.45 + 0.55 * Math.min(1, a / 0.3)); return [u * 0.15, yF - c * v, 0, a, v]; }, 18, 4, 3);
+  }
+  const g = new T.InstancedBufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(new Float32Array(pos), 3));
+  g.setAttribute('aPart', new T.BufferAttribute(new Float32Array(part), 1));
+  g.setAttribute('aB', new T.BufferAttribute(new Float32Array(bb), 3));
+  g.setIndex(new T.BufferAttribute(new Uint16Array(idx), 1));
+  g.computeVertexNormals();
+  return g;
+}
+const FISH_VS = `
+${G_NOISE}
+${G_SHORE}
+${CREA_COMMON}
+attribute float aPart; attribute vec3 aB;
+attribute vec3 iPos; attribute vec3 iRot; attribute vec4 iMisc; attribute vec4 iSeed;
+uniform float uShear;
+varying vec3 vB; varying float vPart; varying float vSeed; varying vec3 vN; varying vec3 vWorld; varying float vShA;
+void main(){
+  vec3 L=position; vec3 nL=normal;
+  float sc=iMisc.x*(1.0+0.08*max(iPos.z,0.0));
+  float t=clamp((0.5-L.y)/0.96,0.0,1.3);
+#if SPECIES==5
+  { float pvy=0.27; float hang=iSeed.w*0.3*sin(iMisc.y*0.55)*(1.0-smoothstep(0.1,0.32,t));
+    float ch=cos(hang), sh2=sin(hang); vec2 rr0=vec2(L.x,L.y-pvy);
+    L.x=ch*rr0.x-sh2*rr0.y; L.y=pvy+sh2*rr0.x+ch*rr0.y; nL.xy=vec2(ch*nL.x-sh2*nL.y, sh2*nL.x+ch*nL.y); }
+#endif
+  float w=0.04+0.96*t*t;
+  float ph=iMisc.y, amp=iMisc.z;
+  float u=sin(ph-5.0*t);
+  float dwdt=1.92*t;
+  float dU=amp*(dwdt*u-w*5.0*cos(ph-5.0*t));
+  float bend=iMisc.w*0.06*t*t;
+#if SPECIES==5
+  L.x+=amp*w*u+bend;
+  float phi=atan(-dU/0.96);
+  float cp=cos(phi), sp0=sin(phi);
+  nL.xy=vec2(nL.x*cp-nL.y*sp0, nL.x*sp0+nL.y*cp);
+#else
+  L.z+=amp*w*u+iSeed.z*0.12*(1.0-pow(2.0*(t-0.45),2.0));
+  L.x+=bend;
+  float phi=atan(-dU/0.96);
+  float cp=cos(phi), sp0=sin(phi);
+  nL.yz=vec2(nL.y*cp-nL.z*sp0, nL.y*sp0+nL.z*cp);
+#endif
+  mat3 R=rotZ(iRot.x)*rotX(iRot.y)*rotY(iRot.z);
+  vec3 wp=iPos+R*(L*sc);
+  vB=aB; vPart=aPart; vSeed=iSeed.x; vN=R*nL; vWorld=wp; vShA=0.;
+#ifdef SHADOW
+  float bz=-depthFn(shoreDist(cornerFrame(wp.xy)));
+  float hgt=max(wp.z-bz,0.);
+  vec2 spp=wp.xy+vec2(0.67,-0.74)*min(hgt*0.5,2.2);
+  vShA=0.3*smoothstep(0.02,0.4,-bz)/(1.+0.12*max(wp.z,0.))*(1.-uThumb);
+  gl_Position=projectionMatrix*viewMatrix*vec4(spp,bz+0.02,1.);
+#else
+  vec3 sp=wp; sp.y+=(uThumb>0.5?0.:max(wp.z,0.)*uLift)+(wp.z-iPos.z)*uShear;
+  gl_Position=projectionMatrix*viewMatrix*vec4(sp,1.);
+#endif
+}`;
+const FISH_FS = `
+${G_NOISE}
+${G_WATER}
+${CREA_COMMON}
+varying vec3 vB; varying float vPart; varying float vSeed; varying vec3 vN; varying vec3 vWorld; varying float vShA;
+const vec3 SUN3=vec3(-0.473,0.521,0.710);
+void main(){
+#ifdef SHADOW
+  gl_FragColor=vec4(0.0,0.03,0.05,vShA); return;
+#else
+  vec3 n=normalize(vN); vec3 col;
+  float tt=vB.x;
+  if(vPart>4.5){
+    float a=vB.x, v=vB.y;
+#if SPECIES==5
+    col=vec3(0.34,0.31,0.21)*(0.9+0.2*vnoise(vec2(a*14.,v*9.)+vSeed*7.));
+    col=mix(col,vec3(0.60,0.56,0.42),smoothstep(0.5,1.0,v)*0.5);
+    if(n.z<0.) col=vec3(0.95,0.94,0.89);
+    float ey=1.-smoothstep(0.55,1.0,length(vec2((a-0.9)/0.075,(v-0.5)/0.55)));
+    float eyR=1.-smoothstep(0.9,1.2,length(vec2((a-0.9)/0.1,(v-0.5)/0.7)));
+    col=mix(col,vec3(0.78,0.66,0.3),eyR*0.7); col=mix(col,vec3(0.02),ey);
+    col*=1.-0.25*smoothstep(0.8,0.0,v)*0.0;
+#endif
+  } else if(vPart<0.5){
+    float th=atan(vB.z,vB.y); float at=abs(th);
+#if SPECIES==5
+    float vb=vB.y+0.07*sin(tt*13.+vSeed*6.);
+    vec3 back=vec3(0.34,0.31,0.21)*(0.88+0.24*fbm(vec2(tt*20.,at*3.)+vSeed*9.));
+    col=mix(back,vec3(0.60,0.56,0.42),smoothstep(0.35,-0.1,vb));
+    col=mix(col,vec3(0.95,0.94,0.89),smoothstep(-0.12,-0.5,vb));
+    float gl=0.;
+    for(int i=0;i<5;i++){ float ti=0.21+0.016*float(i)+0.004*cos(at*2.); gl=max(gl,smoothstep(0.0028,0.0011,abs(tt-ti))); }
+    gl*=smoothstep(1.9,1.7,at)*smoothstep(0.9,1.1,at);
+    col=mix(col,vec3(0.07,0.08,0.09),gl*0.85);
+    float eye=1.-smoothstep(0.7,1.0,length(vec2((tt-0.075)/0.012,(at-1.35)/0.16)));
+    col=mix(col,vec3(0.02),eye*0.0);
+    float mo=smoothstep(0.005,0.0015,abs(at-2.45+2.0*(tt-0.06)))*step(0.025,tt)*step(tt,0.11);
+    col=mix(col,vec3(0.1,0.1,0.12),mo*0.8);
+#else
+    float vb=vB.y+0.12*sin(tt*7.)+0.04*sin(tt*23.+vSeed*5.);
+    vec3 back=vec3(0.17,0.24,0.33)*(0.92+0.16*vnoise(vec2(tt*40.,at*4.)));
+    col=mix(back,vec3(0.48,0.56,0.63),smoothstep(0.55,0.05,vb));
+    col=mix(col,vec3(0.94,0.85,0.83),smoothstep(-0.25,-0.62,vb));
+    float mo=smoothstep(0.012,0.004,abs(at-1.95))*smoothstep(0.0,0.02,tt)*(1.-smoothstep(0.1,0.145,tt));
+    col=mix(col,vec3(0.2,0.2,0.24),mo*0.85);
+    float eye=1.-smoothstep(0.7,1.0,length(vec2((tt-0.165)/0.012,(at-1.45)/0.2)));
+    col=mix(col,vec3(0.02),eye);
+    float bh=(1.-smoothstep(0.6,1.0,length(vec2((tt-0.215)/0.014,(1.-vB.y)/0.03))))*step(0.95,vB.y);
+    col=mix(col,vec3(0.04,0.05,0.07),bh);
+#endif
+  } else {
+    float tip=vB.x;
+#if SPECIES==5
+    col=vec3(0.33,0.30,0.21)*(0.9+0.2*vnoise(vB.xy*18.));
+    if(vPart>1.5&&vPart<2.5&&n.z<0.) col=mix(col,vec3(0.95,0.94,0.89),0.9);
+    float bt=smoothstep(0.65,0.9,tip)*0.5; if(vPart>3.5) bt*=0.0;
+    col=mix(col,vec3(0.13,0.12,0.09),bt);
+#else
+    col=(vPart<1.5?vec3(0.15,0.20,0.28):(vPart<2.5?vec3(0.22,0.28,0.35):vec3(0.18,0.23,0.30)));
+    if(n.z<0.&&vPart>1.5) col=mix(col,vec3(0.80,0.70,0.72),0.75);
+    col=mix(col,col*1.35+0.04,smoothstep(0.8,1.0,vB.y)*0.3);
+#endif
+  }
+  float diff=clamp(dot(n,SUN3),0.,1.);
+  col*=0.42+0.68*diff;
+  float air=smoothstep(-0.15,0.08,vWorld.z)*(1.-uThumb);
+  vec3 H=normalize(SUN3+vec3(0.,0.,1.));
+  col+=pow(max(dot(n,H),0.),32.)*0.28*air+pow(max(dot(n,H),0.),12.)*0.05*uThumb;
+  if(uThumb<0.5){
+    float D=max(0.,-vWorld.z);
+    float cau=caustic(vWorld.xy*0.16,uTime*0.6);
+    col*=1.+cau*0.9*exp(-D*0.5)*(1.-air)*(1.-0.6*uRain);
+    col=underwater(col,D*0.55);
+  }
+  gl_FragColor=vec4(col,1.);
+#endif
+}`;
+function fishMaterial(k, mode) {
+  const defs = { SPECIES: 5 + k }; if (mode === 'shadow') defs.SHADOW = 1;
+  const u = sharedCreatureU(); u.uShear = { value: k === 0 ? 0.5 : 0.65 };
+  if (mode === 'thumb') { u.uThumb = { value: 1 }; u.uTime = { value: 2.0 }; u.uLift = { value: LIFT }; u.uRain = { value: 0 }; }
+  return new T.ShaderMaterial({ vertexShader: FISH_VS, fragmentShader: FISH_FS, defines: defs, uniforms: u, transparent: mode === 'shadow', depthWrite: mode !== 'shadow', depthTest: true });
+}
+const fishBases = [0, 1].map(buildFishGeometry);
+for (let k = 0; k < 2; k++) {
+  const grp = makeGroup(5 + k, fishBases[k], RAY_ATTRS); groups.push(grp);
+  const m = new T.Mesh(grp.geo, fishMaterial(k, 'main')); m.frustumCulled = false; m.renderOrder = 0; scene.add(m);
+  const s = new T.Mesh(grp.geo, fishMaterial(k, 'shadow')); s.frustumCulled = false; s.renderOrder = 1; scene.add(s);
+}
+
+/* ---------------------------------------------------------------- particles */
+const NP = 1500;
+const PT = { x: new Float32Array(NP), y: new Float32Array(NP), z: new Float32Array(NP), vx: new Float32Array(NP), vy: new Float32Array(NP), vz: new Float32Array(NP),
+  life: new Float32Array(NP), max: new Float32Array(NP), size: new Float32Array(NP), kind: new Uint8Array(NP), n: 0 };
+const ptGeo = new T.BufferGeometry();
+const ptPos = new T.BufferAttribute(new Float32Array(NP * 3), 3).setUsage(T.DynamicDrawUsage);
+const ptSize = new T.BufferAttribute(new Float32Array(NP), 1).setUsage(T.DynamicDrawUsage);
+const ptCol = new T.BufferAttribute(new Float32Array(NP * 4), 4).setUsage(T.DynamicDrawUsage);
+ptGeo.setAttribute('position', ptPos); ptGeo.setAttribute('aSize', ptSize); ptGeo.setAttribute('aCol', ptCol); ptGeo.setDrawRange(0, 0);
+const ptMat = new T.ShaderMaterial({
+  uniforms: { uPx: { value: 60 }, uLift: U.uLift },
+  vertexShader: `attribute float aSize; attribute vec4 aCol; uniform float uPx; uniform float uLift; varying vec4 vCol;
+    void main(){ vCol=aCol; vec3 p=position; p.y+=max(p.z,0.)*uLift; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); gl_PointSize=clamp(aSize*uPx,1.,96.); }`,
+  fragmentShader: `varying vec4 vCol; void main(){ vec2 q=gl_PointCoord*2.-1.; float r=length(q); if(r>1.) discard;
+    float soft=1.-smoothstep(0.2,1.,r);
+    float hi=smoothstep(0.55,0.0,length(q-vec2(-0.3,0.35)));
+    gl_FragColor=vec4(mix(vCol.rgb,vec3(1.),hi*0.35*step(0.5,vCol.w)),soft*vCol.w); }`,
+  transparent: true, depthWrite: false, depthTest: true,
+});
+const ptMesh = new T.Points(ptGeo, ptMat); ptMesh.frustumCulled = false; ptMesh.renderOrder = 5; scene.add(ptMesh);
+// kind: 0 droplet, 1 silt, 2 foam, 3 mist
+function spawnP(kind, x, y, z, vx, vy, vz, size, life) {
+  if (PT.n >= NP) return;
+  const i = PT.n++; PT.x[i] = x; PT.y[i] = y; PT.z[i] = z; PT.vx[i] = vx; PT.vy[i] = vy; PT.vz[i] = vz; PT.size[i] = size; PT.life[i] = life; PT.max[i] = life; PT.kind[i] = kind;
+}
+const rings = [];
+
+/* ===================================================================== state */
+const env = { rain: 0, rainT: 0, calm: 0, calmT: 0, whirl: 0, whirlT: 0, vx: 4, vy: -1.5, time: 0, cycle: 0, sound: false, glint: 1 };
+const creatures = [];
+const HELD_Z = 1.7;
+const sfx = { splash() {}, plink() {}, blow() {}, chirp() {}, update() {}, enable() {}, disable() {} };   // replaced by audio module below
+
+function current(x, y, t) {
+  return [0.16 * Math.sin(y * 0.31 + t * 0.09) + 0.10 * Math.cos(x * 0.23 - t * 0.07 + 1.3) + 0.05,
+          0.15 * Math.cos(x * 0.29 + t * 0.08) + 0.09 * Math.sin(y * 0.27 - t * 0.1 + 0.4) - 0.03];
+}
+function edgeMargin(x, y) { return Math.min(x + W.vw / 2, W.vw / 2 - x, y + W.vh / 2, W.vh / 2 - y); }
+function avoid(c, M, SM) {
+  let ax = 0, ay = 0; const hw = W.vw / 2, hh = W.vh / 2;
+  let d = c.x + hw; if (d < M) ax += (M - d) / M;
+  d = hw - c.x; if (d < M) ax -= (M - d) / M;
+  d = hh - c.y; if (d < M) ay -= (M - d) / M;
+  d = c.y + hh; if (d < M) ay += (M - d) / M;
+  const sd = shoreDist(c.x, c.y);
+  if (sd < SM) { const o = shoreOut(c.x, c.y), k = (SM - sd) / SM * 2.0; ax += o[0] * k; ay += o[1] * k; }
+  if (env.whirlT > 0.5 && c.kind !== 'jelly' && c.sp !== 6) {
+    const dx = c.x - env.vx, dy = c.y - env.vy, r = Math.hypot(dx, dy) || 1;
+    if (r < 3.2) { const k = (3.2 - r) / 3.2 * 1.6; ax += dx / r * k; ay += dy / r * k; }
+  }
+  return [ax, ay];
+}
+
+/* ------------------------------------------------------------ effects */
+function splash(x, y, size) {
+  ripple(x, y, 0.32 * size, -0.45 * size);
+  const n = Math.round(10 + 14 * size);
+  for (let i = 0; i < n; i++) {
+    const a = rnd() * TAU, sp = rr(0.6, 2.2) * (0.6 + 0.5 * size);
+    spawnP(0, x + Math.cos(a) * 0.1, y + Math.sin(a) * 0.1, 0.05, Math.cos(a) * sp, Math.sin(a) * sp, rr(3, 7.5) * (0.7 + 0.3 * size), rr(0.05, 0.11) * (0.8 + 0.3 * size), 1.8);
+  }
+  for (let i = 0; i < 5; i++) spawnP(2, x + rr(-0.25, 0.25) * size, y + rr(-0.25, 0.25) * size, 0.02, 0, 0, 0, rr(0.35, 0.65) * size, 1.3);
+  if (rings.length < 10) { rings.push({ x, y, t: 0, size, dur: 1.5 }); rings.push({ x, y, t: -0.14, size: size * 0.65, dur: 1.4 }); }
+  sfx.splash(size);
+  for (const c of creatures) if (c.sp === 6 && c.state === 'swim' && !c.dying) { const d = Math.hypot(c.x - x, c.y - y); if (d > 1.2 && d < 11 && rnd() < 0.6) { c.curT = rr(3, 5.5); c.curX = x; c.curY = y; } }
+}
+function puffSilt(x, y, z, size) {
+  for (let i = 0; i < 14; i++) {
+    const a = rnd() * TAU, sp = rr(0.2, 0.9) * size;
+    spawnP(1, x + Math.cos(a) * 0.2, y + Math.sin(a) * 0.2, z + 0.05, Math.cos(a) * sp, Math.sin(a) * sp, rr(0.05, 0.3), rr(0.3, 0.65) * size, rr(2.2, 3.6));
+  }
+}
+function updateParticles(dt) {
+  for (let i = 0; i < PT.n; i++) {
+    PT.life[i] -= dt;
+    const k = PT.kind[i];
+    if (PT.life[i] <= 0) { kill(i); i--; continue; }
+    PT.x[i] += PT.vx[i] * dt; PT.y[i] += PT.vy[i] * dt;
+    if (k === 0) {
+      PT.vz[i] -= 17 * dt; PT.z[i] += PT.vz[i] * dt;
+      if (PT.z[i] < 0 && PT.vz[i] < 0) {
+        ripple(PT.x[i], PT.y[i], 0.11, -0.05 * (PT.size[i] / 0.08));
+        if (PT.size[i] > 0.06 && rnd() < 0.35) sfx.plink(0.5 + rnd() * 0.5);
+        kill(i); i--;
+      }
+    } else if (k === 1) {
+      const d = Math.exp(-1.6 * dt); PT.vx[i] *= d; PT.vy[i] *= d; PT.z[i] += PT.vz[i] * dt; PT.vz[i] *= d;
+    } else if (k === 2) { const d = Math.exp(-2.2 * dt); PT.vx[i] *= d; PT.vy[i] *= d; }
+    else if (k === 3) { const d = Math.exp(-1.6 * dt); PT.vx[i] *= d; PT.vy[i] *= d; PT.vz[i] = PT.vz[i] * d - 0.8 * dt; PT.z[i] += PT.vz[i] * dt; if (PT.z[i] < 0.02) { PT.z[i] = 0.02; PT.vz[i] = 0; } }
+  }
+}
+function kill(i) {
+  const n = --PT.n; if (i === n) return;
+  for (const f of ['x', 'y', 'z', 'vx', 'vy', 'vz', 'life', 'max', 'size', 'kind']) PT[f][i] = PT[f][n];
+}
+function flushParticles() {
+  const P = ptPos.array, S = ptSize.array, C = ptCol.array;
+  for (let i = 0; i < PT.n; i++) {
+    const l = PT.life[i] / PT.max[i], k = PT.kind[i];
+    P[i * 3] = PT.x[i]; P[i * 3 + 1] = PT.y[i]; P[i * 3 + 2] = PT.z[i];
+    let r = 1, g = 1, b = 1, a = 1, s = PT.size[i];
+    if (k === 0) { r = 0.82; g = 0.95; b = 1.0; a = 0.9 * Math.min(1, l * 4); }
+    else if (k === 1) { r = 0.42; g = 0.52; b = 0.5; a = 0.34 * Math.min(1, (1 - l) * 7) * l; s *= 1 + (1 - l) * 1.9; }
+    else if (k === 2) { r = 0.95; g = 0.99; b = 1; a = 0.42 * l * Math.min(1, (1 - l) * 8); s *= 1 + (1 - l) * 1.6; }
+    else if (k === 3) { r = 0.97; g = 0.99; b = 1; a = 0.42 * l * Math.min(1, (1 - l) * 6); s *= 1 + (1 - l) * 2.2; }
+    S[i] = s; C[i * 4] = r; C[i * 4 + 1] = g; C[i * 4 + 2] = b; C[i * 4 + 3] = a;
+  }
+  ptGeo.setDrawRange(0, PT.n);
+  ptPos.needsUpdate = ptSize.needsUpdate = ptCol.needsUpdate = true;
+}
+function updateRings(dt) {
+  for (let i = rings.length - 1; i >= 0; i--) { rings[i].t += dt; if (rings[i].t > rings[i].dur) rings.splice(i, 1); }
+  for (let i = 0; i < 10; i++) {
+    const r = rings[i];
+    if (!r || r.t < 0) { ringsU[i].set(0, 0, 0, 0); continue; }
+    const k = r.t / r.dur, e = 1 - Math.pow(1 - k, 2.2);
+    ringsU[i].set(r.x, r.y, 0.2 + 2.3 * r.size * e, Math.pow(1 - k, 1.6) * 0.9);
+  }
+}
+
+/* --------------------------------------------------------- creature core */
+function newCreature(sp, x, y, z, grow) {
+  const S = SP[sp];
+  const c = { sp, kind: S.kind, x, y, z, vx: 0, vy: 0, vz: 0, h: rnd() * TAU, yawRate: 0, pitch: 0, roll: 0, tilt: 0.6, phase: rnd() * TAU, st: 0, state: 'swim',
+    seed: rnd(), scale: 0.88 + rnd() * 0.26, grow: grow === undefined ? 1 : grow, dying: false, freqS: S.flap || 1, ampS: S.amp || 1, mode: 'swim' };
+  if (S.kind !== 'jelly') {
+    Object.assign(c, { speed: S.speed * 0.8, wanderH: c.h, wanderT: rr(2, 6), fleeT: 0, fleeH: 0, breachT: sp === 6 ? rr(10, 26) : rr(14, 45), restT: 0, swimT: rr(4, 10), target: null, wakeT: 0,
+      loopDir: rnd() < 0.5 ? 1 : -1, loopT: rr(10, 25), wp: null, wpT: 0, headS: 1, skim: 0, skimCool: rr(8, 25), checkT: 0, curT: 0, curX: 0, curY: 0, riding: false, rideT: 0, breathT: rr(2, 6), arch: 0, chirpT: 0 });
+  } else {
+    Object.assign(c, { wp: null, wpT: 0, pulse: rnd(), period: S.period * rr(0.9, 1.1), c: 0, hv: 0, jetT: 0, tiltT: rr(0.45, 0.9), dripT: 0, chains: makeChains(sp), tilt: rr(0.45, 0.9) });
+    initChains(c);
+  }
+  return c;
+}
+function addCreature(c) { creatures.push(c); groups[c.sp].list.push(c); countDirty = true; }
+function removeCreature(c) {
+  let i = creatures.indexOf(c); if (i >= 0) creatures.splice(i, 1);
+  const l = groups[c.sp].list; i = l.indexOf(c); if (i >= 0) l.splice(i, 1); countDirty = true;
+}
+let countDirty = true;
+function liveCount() { return creatures.length; }
+
+function angleWrapRoll(c) { c.roll -= TAU * Math.round(c.roll / TAU); }
+function enterWater(c, size) {
+  splash(c.x, c.y, size);
+  c.state = 'swim'; c.vz = Math.min(c.vz, -1.2) * 0.35; angleWrapRoll(c);
+  c.pitch -= TAU * Math.round(c.pitch / TAU);
+  if (c.kind !== 'jelly') { c.fleeT = 0; c.mode = c.sp === 2 ? 'seek' : 'swim'; if (c.sp === 2) c.target = pickRest(c); c.speed = Math.max(c.speed, SP[c.sp].speed * 0.9); }
+  else { c.jetT = 1.6; }
+}
+const sizeOf = (c) => (c.kind !== 'jelly' ? SP[c.sp].span * (c.sp === 6 ? 0.6 : 0.5) : 0.55 + SP[c.sp].sc * 0.4);
+
+/* ---- rays ---------------------------------------------------------- */
+function pickRest(c) {
+  let best = null, bs = 1e9; const hw = W.vw / 2, hh = W.vh / 2;
+  for (let i = 0; i < 18; i++) {
+    const x = rr(-hw + 1.6, hw - 1.6), y = rr(-hh + 1.6, hh - 1.6), d = shoreDist(x, y);
+    if (d < 1.7 || d > 6.8) continue;
+    if (creatures.some((o) => o !== c && o.sp === 2 && o.mode === 'rest' && Math.hypot(o.x - x, o.y - y) < 1.5)) continue;
+    const sc = Math.hypot(x - c.x, y - c.y) + rnd() * 2.5; if (sc < bs) { bs = sc; best = [x, y]; }
+  }
+  if (!best) { const o = shoreOut(c.x, c.y); best = [clamp(c.x - o[0] * 2, -hw + 1.6, hw - 1.6), clamp(c.y - o[1] * 2, -hh + 1.6, hh - 1.6)]; }
+  return best;
+}
+function startBreach(c) { c.state = 'breach'; c.st = 0; c.vz = c.sp === 6 ? 10.2 : 8.4; c.airStarted = false; c.spin = 0; c.breachT = c.sp === 6 ? rr(22, 55) : rr(35, 85); c.fleeT = 0;
+  c.spinKind = c.sp === 6 && rnd() < 0.5 ? 'flip' : 'roll'; c.spinTurns = c.sp === 6 && rnd() < 0.4 ? 2 : 1; }
+function breachUpdate(c, dt) {
+  const S = SP[c.sp];
+  c.speed += (S.speed * 1.8 - c.speed) * Math.min(1, dt * 2);
+  c.x += Math.cos(c.h) * c.speed * dt; c.y += Math.sin(c.h) * c.speed * dt;
+  const zp = c.z; c.vz -= 11 * dt; c.z += c.vz * dt;
+  if (zp <= 0 && c.z > 0 && c.vz > 0) {
+    splash(c.x, c.y, S.span * 0.5); c.airStarted = true;
+    const airT = 2 * c.vz / 11; c.spin = (TAU * c.spinTurns / airT) * (c.spinKind === 'flip' ? 1 : (rnd() < 0.5 ? 1 : -1));
+  }
+  if (c.airStarted) { if (c.spinKind === 'flip') c.pitch += c.spin * dt; else c.roll += c.spin * dt; }
+  if (!(c.airStarted && c.spinKind === 'flip')) c.pitch += ((c.vz > 0 ? 0.6 : -0.5) - c.pitch) * Math.min(1, dt * 4);
+  c.freqS += (S.flap * 1.6 - c.freqS) * Math.min(1, dt * 4); c.ampS += (S.amp * 1.15 - c.ampS) * Math.min(1, dt * 4);
+  c.phase += dt * TAU * c.freqS;
+  if (c.airStarted && c.z < 0 && c.vz < 0) { enterWater(c, S.span * (c.sp === 6 ? 0.75 : 0.6)); }
+}
+function swimRay(c, dt) {
+  const S = SP[c.sp], sting = c.sp === 2, bed = bedDepth(c.x, c.y);
+  let speedT = S.speed * lerp(1, 0.8, env.calm), maxTurn = 0.8, freq = S.flap, ampT = S.amp, zt = S.zc, hd = c.h;
+  const av = avoid(c, 1.5 + S.span * 0.55, 3.4);
+  const sd = shoreDist(c.x, c.y);
+  if (c.fleeT > 0) {
+    c.fleeT -= dt; speedT = S.speed * 2.7; maxTurn = 3.4; freq *= 1.9; ampT *= 1.3; zt = Math.min(S.zc, -0.9);
+    hd = Math.atan2(Math.sin(c.fleeH) + av[1] * 1.2, Math.cos(c.fleeH) + av[0] * 1.2);
+    if (sting) { zt = -bed + 0.5; if (c.fleeT <= 0) { c.mode = 'seek'; c.target = pickRest(c); } }
+  } else if (sting) {
+    if (c.mode === 'rest') {
+      speedT = 0; zt = -bed + 0.045; ampT = 0.3; freq = 1.1; maxTurn = 0.1; hd = c.h;
+      c.restT -= dt; if (c.restT <= 0) { c.mode = 'swim'; c.swimT = rr(7, 13); }
+    } else if (c.mode === 'seek') {
+      const dx = c.target[0] - c.x, dy = c.target[1] - c.y, dist = Math.hypot(dx, dy);
+      hd = Math.atan2(dy + av[1] * 0.8, dx + av[0] * 0.8); speedT = S.speed * 0.95; zt = -bed + 0.3; maxTurn = 1.2;
+      if (dist < 0.4) { c.mode = 'rest'; c.restT = rr(14, 34); puffSilt(c.x, c.y, -bed + 0.04, 0.5); c.h = rr(0, TAU); }
+    } else {
+      c.wanderT -= dt; if (c.wanderT <= 0) { c.wanderT = rr(3, 7); c.wanderH = c.h + rr(-1, 1); }
+      hd = Math.atan2(Math.sin(c.wanderH) + av[1] * 1.6, Math.cos(c.wanderH) + av[0] * 1.6); speedT = S.speed * 0.85; zt = -bed + 0.35; ampT = 0.95;
+      c.swimT -= dt; if (c.swimT <= 0) { c.mode = 'seek'; c.target = pickRest(c); }
+    }
+  } else {
+    c.wanderT -= dt; if (c.wanderT <= 0) { c.wanderT = rr(3, 8); c.wanderH = c.h + rr(-1.1, 1.1); }
+    hd = Math.atan2(Math.sin(c.wanderH) + av[1] * 1.6, Math.cos(c.wanderH) + av[0] * 1.6);
+    const gl = smooth(0.35, 0.75, 0.5 + 0.5 * Math.sin(env.time * 0.13 + c.seed * 40));
+    freq *= lerp(1, 0.45, gl); ampT *= lerp(1, 0.35, gl);
+    zt = S.zc + 0.35 * Math.sin(env.time * 0.1 + c.seed * 20);
+    c.breachT -= dt * (env.calm > 0.5 ? 0.6 : 1);
+    if (S.breach && c.breachT <= 0 && sd > 5.5 && edgeMargin(c.x, c.y) > 3.4 && liveCount() > 0) { startBreach(c); return; }
+  }
+  const dh = angDiff(hd, c.h), want = clamp(dh * 2.2, -maxTurn, maxTurn);
+  c.yawRate += (want - c.yawRate) * Math.min(1, dt * 3); c.h += c.yawRate * dt;
+  c.speed += (speedT - c.speed) * Math.min(1, dt * (c.fleeT > 0 ? 3 : 1.2));
+  c.x += Math.cos(c.h) * c.speed * dt; c.y += Math.sin(c.h) * c.speed * dt;
+  const zmin = -bed + (sting ? 0.04 : 0.15);
+  c.vz += ((zt - c.z) * 5 - c.vz * 4) * dt; c.z += c.vz * dt;
+  if (c.z < zmin) { c.z = zmin; c.vz = Math.max(c.vz, 0); }
+  if (c.z > -0.12) { c.z = -0.12; c.vz = Math.min(c.vz, 0); }
+  c.roll += (clamp(-c.yawRate * 0.75, -0.75, 0.75) - c.roll) * Math.min(1, dt * 3);
+  c.pitch += (clamp(c.vz * 0.22, -0.3, 0.4) - c.pitch) * Math.min(1, dt * 3);
+  c.freqS += (freq - c.freqS) * Math.min(1, dt * 3); c.ampS += (ampT - c.ampS) * Math.min(1, dt * 3);
+  c.phase += dt * TAU * c.freqS;
+  if (c.z > -1.3 && c.speed > 0.25) {
+    c.wakeT -= dt;
+    if (c.wakeT <= 0) { c.wakeT = 0.06; ripple(c.x - Math.cos(c.h) * S.span * 0.2, c.y - Math.sin(c.h) * S.span * 0.2, 0.2 + 0.04 * S.span, -0.02 * c.speed * (1 + (c.z + 1.3))); }
+  }
+}
+
+/* ---- jellies -------------------------------------------------------- */
+function makeChains(sp) {
+  const ch = [];
+  if (sp === 3) {
+    for (let k = 0; k < 28; k++) ch.push({ a: k / 28 * TAU + rr(-0.05, 0.05), np: 5, len: rr(0.55, 0.85), w: 0.022, type: 0, rgba: [0.97, 0.84, 0.93, 0.55], r: 1 });
+  } else {
+    for (let k = 0; k < 16; k++) ch.push({ a: k / 16 * TAU + rr(-0.1, 0.1), np: 12, len: rr(2.2, 3.8), w: 0.03, type: 0, rgba: [0.94, 0.52, 0.2, 0.7], r: 1 });
+    for (let k = 0; k < 4; k++) ch.push({ a: k / 4 * TAU + 0.4, np: 9, len: rr(1.2, 1.6), w: 0.16, type: 1, rgba: [0.99, 0.93, 0.82, 0.72], r: 0.16, inner: true });
+  }
+  for (const q of ch) { q.P = new Float32Array(q.np * 3); q.Q = new Float32Array(q.np * 3); q.init = false; }
+  return ch;
+}
+function rotJelly(c, x, y, z) {
+  const ct = Math.cos(-c.tilt), st = Math.sin(-c.tilt);
+  const y1 = ct * y - st * z, z1 = st * y + ct * z;
+  const yw = c.h - Math.PI / 2, cy = Math.cos(yw), sy = Math.sin(yw);
+  return [cy * x - sy * y1, sy * x + cy * y1, z1];
+}
+function anchorOf(c, q) {
+  const S = SP[c.sp], sc = S.sc * c.scale * Math.max(c.grow, 0.001), k = c.c;
+  let lx, ly, lz;
+  if (q.inner) { lx = Math.cos(q.a) * q.r * (1 - 0.3 * k); ly = Math.sin(q.a) * q.r * (1 - 0.3 * k); lz = 0.22 * S.hb; }
+  else { const rm = 1.117 * (1 - 0.3 * k); lx = Math.cos(q.a) * rm; ly = Math.sin(q.a) * rm; lz = -0.06 - 0.1 * k; }
+  const w = rotJelly(c, lx * sc, ly * sc, lz * sc);
+  return [c.x + w[0], c.y + w[1], c.z + w[2]];
+}
+function initChains(c) {
+  const ax = rotJelly(c, 0, 0, 1);
+  for (const q of c.chains) {
+    const a = anchorOf(c, q), seg = q.len * c.scale / (q.np - 1);
+    for (let i = 0; i < q.np; i++) {
+      q.P[i * 3] = q.Q[i * 3] = a[0] - ax[0] * seg * i; q.P[i * 3 + 1] = q.Q[i * 3 + 1] = a[1] - ax[1] * seg * i; q.P[i * 3 + 2] = q.Q[i * 3 + 2] = a[2] - ax[2] * seg * i;
+    }
+    q.init = true;
+  }
+}
+function stepChains(c, dt) {
+  const ax = rotJelly(c, 0, 0, 1), air = c.z > 0.05;
+  const rvx = c.vx - current(c.x, c.y, env.time)[0], rvy = c.vy - current(c.x, c.y, env.time)[1];
+  const slow = c.sp === 4 ? 1 : 0;
+  const damp = Math.exp(-(air ? 0.9 : (slow ? 9 : 4.2)) * dt), kk = Math.min(1, (air ? 2.2 : (slow ? 1.0 : 7)) * dt);
+  for (const q of c.chains) {
+    const a = anchorOf(c, q), P = q.P, Q = q.Q, np = q.np, seg = q.len * c.scale * Math.max(c.grow, 0.05) / (np - 1);
+    P[0] = Q[0] = a[0]; P[1] = Q[1] = a[1]; P[2] = Q[2] = a[2];
+    for (let i = 1; i < np; i++) {
+      const ix = i * 3; let px = P[ix], py = P[ix + 1], pz = P[ix + 2];
+      const vx = (px - Q[ix]) * damp, vy = (py - Q[ix + 1]) * damp, vz = (pz - Q[ix + 2]) * damp;
+      Q[ix] = px; Q[ix + 1] = py; Q[ix + 2] = pz;
+      let dx, dy, dz;
+      if (air) { dx = 0; dy = 0; dz = -1; }
+      else { dx = -ax[0] - rvx * 0.7; dy = -ax[1] - rvy * 0.7; dz = -ax[2] - c.vz * 0.7; }
+      const sw = Math.sin(env.time * (slow ? 0.35 : 2.2) + i * 0.7 + q.a * 3) * (air ? 0.05 : (slow ? 0.07 : 0.22));
+      dx += Math.cos(q.a + 1.57) * sw; dy += Math.sin(q.a + 1.57) * sw;
+      const dl = Math.hypot(dx, dy, dz) || 1;
+      const tx = P[ix - 3] + dx / dl * seg, ty = P[ix - 2] + dy / dl * seg, tz = P[ix - 1] + dz / dl * seg;
+      px += vx + (tx - px) * kk; py += vy + (ty - py) * kk; pz += vz + (tz - pz) * kk;
+      if (air) pz -= 22 * dt * dt;
+      P[ix] = px; P[ix + 1] = py; P[ix + 2] = pz;
+    }
+    for (let it = 0; it < 2; it++) for (let i = 1; i < np; i++) {
+      const ix = i * 3; let dx = P[ix] - P[ix - 3], dy = P[ix + 1] - P[ix - 2], dz = P[ix + 2] - P[ix - 1];
+      const l = Math.hypot(dx, dy, dz) || 1e-4, f = seg / l;
+      P[ix] = P[ix - 3] + dx * f; P[ix + 1] = P[ix - 2] + dy * f; P[ix + 2] = P[ix - 1] + dz * f;
+    }
+  }
+}
+function fillRibbons(R, c, slot, time, thumb) {
+  const pb = slot * RIB_VPJ * 3, cb = slot * RIB_VPJ * 4;
+  const P = R.pos.array, C = R.col.array, I = R.inf.array;
+  P.fill(0, pb, pb + RIB_VPJ * 3); C.fill(0, cb, cb + RIB_VPJ * 4); I.fill(0, pb, pb + RIB_VPJ * 3);
+  const fade = clamp(c.grow, 0, 1);
+  let ci = 0;
+  for (const q of c.chains) {
+    const np = q.np, Pq = q.P; let lastL = 0;
+    const sxA = new Float32Array(np), syA = new Float32Array(np), szA = new Float32Array(np);
+    for (let i = 0; i < np; i++) { sxA[i] = Pq[i * 3]; szA[i] = Pq[i * 3 + 2]; syA[i] = Pq[i * 3 + 1] + (thumb ? szA[i] : Math.max(szA[i], 0)) * LIFT; }
+    for (let i = 0; i < MAXP; i++) {
+      const ii = Math.min(i, np - 1), u = ii / (np - 1);
+      const i0 = Math.max(ii - 1, 0), i1 = Math.min(ii + 1, np - 1);
+      let tx = sxA[i1] - sxA[i0], ty = syA[i1] - syA[i0]; const tl = Math.hypot(tx, ty);
+      if (tl < 1e-4) { tx = 0; ty = 1; } else { tx /= tl; ty /= tl; }
+      let w;
+      if (q.type === 0) w = q.w * c.scale * (1 - 0.55 * u) * (c.sp === 4 ? 1 : 1);
+      else w = q.w * c.scale * (0.4 + 0.9 * Math.sin(Math.min(1, u * 1.15) * Math.PI)) * (0.75 + 0.35 * Math.sin(u * 17 + time * 2 + q.a * 5));
+      const vi = slot * RIB_VPJ + (ci * MAXP + i) * 2;
+      for (let s = 0; s < 2; s++) {
+        const sg = s === 0 ? 1 : -1, v = vi + s;
+        P[v * 3] = sxA[ii] - ty * w * sg; P[v * 3 + 1] = syA[ii] + tx * w * sg; P[v * 3 + 2] = szA[ii];
+        C[v * 4] = q.rgba[0]; C[v * 4 + 1] = q.rgba[1]; C[v * 4 + 2] = q.rgba[2]; C[v * 4 + 3] = q.rgba[3] * fade;
+        I[v * 3] = u; I[v * 3 + 1] = sg; I[v * 3 + 2] = q.type;
+      }
+    }
+    ci++;
+  }
+}
+function jellyHold(c, dt) {
+  const S = SP[c.sp], tx = c.hold.x, ty = c.hold.y - HELD_Z * LIFT, px = c.x, py = c.y;
+  const k = Math.min(1, dt * 12);
+  c.x += (tx - c.x) * k; c.y += (ty - c.y) * k; c.z += (HELD_Z - c.z) * Math.min(1, dt * 10);
+  c.vx = (c.x - px) / dt; c.vy = (c.y - py) / dt; c.vz = 0;
+  c.tilt += (0.04 - c.tilt) * Math.min(1, dt * 4);
+  c.pulse += dt / (c.period * 0.55); if (c.pulse >= 1) c.pulse -= 1;
+  c.c = c.pulse < 0.27 ? Math.sin(c.pulse / 0.27 * Math.PI / 2) : 0.5 + 0.5 * Math.cos((c.pulse - 0.27) / 0.73 * Math.PI);
+  c.dripT -= dt;
+  if (c.dripT <= 0) {
+    c.dripT = rr(0.07, 0.18); const q = c.chains[(rnd() * c.chains.length) | 0], i = q.np - 1;
+    spawnP(0, q.P[i * 3] + rr(-0.03, 0.03), q.P[i * 3 + 1] + rr(-0.03, 0.03), q.P[i * 3 + 2], rr(-0.08, 0.08), rr(-0.08, 0.08), -0.5, rr(0.045, 0.08), 2.4);
+  }
+}
+function jellySwim(c, dt) {
+  const S = SP[c.sp];
+  c.jetT = Math.max(0, c.jetT - dt);
+  const per = c.period * (c.jetT > 0 ? 0.55 : 1) * lerp(1, 1.15, env.calm);
+  c.pulse += dt / per; if (c.pulse >= 1) c.pulse -= 1;
+  const ct = 0.27, cc = c.pulse < ct ? Math.sin(c.pulse / ct * Math.PI / 2) : 0.5 + 0.5 * Math.cos((c.pulse - ct) / (1 - ct) * Math.PI);
+  const dc = cc - c.c; c.c = cc;
+  if (dc > 0) {
+    const k = S.thrust * 1.25 * dc * (c.jetT > 0 ? 1.3 : 1), sT = Math.sin(c.tilt);
+    c.vx += Math.cos(c.h) * sT * k; c.vy += Math.sin(c.h) * sT * k; c.vz += Math.cos(c.tilt) * k * 0.8;
+    if (c.z > -0.7) ripple(c.x, c.y, 0.2, -0.012);
+  }
+  const cur = current(c.x, c.y, env.time), dr = Math.exp(-1.5 * dt);
+  c.vx = cur[0] + (c.vx - cur[0]) * dr; c.vy = cur[1] + (c.vy - cur[1]) * dr; c.vz *= Math.exp(-2.2 * dt);
+  c.hv += (rnd() - 0.5) * dt * 2.2 - c.hv * dt * 0.7; c.h += c.hv * dt * 0.5;
+  // roam toward waypoints across the whole sea
+  c.wpT -= dt;
+  if (!c.wp || c.wpT <= 0 || Math.hypot(c.wp[0] - c.x, c.wp[1] - c.y) < 1.5) {
+    const hw = W.vw / 2, hh = W.vh / 2; let best = null, bd = -1;
+    for (let i = 0; i < 10; i++) {
+      const x = rr(-hw + 1.5, hw - 1.5), y = rr(-hh + 1.5, hh - 1.5); if (shoreDist(x, y) < 2.8) continue;
+      const d = Math.hypot(x - c.x, y - c.y) + rnd() * 3; if (d > bd) { bd = d; best = [x, y]; }
+    }
+    c.wp = best || [hw * 0.3, -hh * 0.2]; c.wpT = rr(14, 26);
+  }
+  c.h += clamp(angDiff(Math.atan2(c.wp[1] - c.y, c.wp[0] - c.x), c.h), -0.6, 0.6) * dt * 0.9;
+  c.tilt += (c.tiltT - c.tilt) * dt * 0.8; if (rnd() < dt * 0.15) c.tiltT = rr(0.4, 0.95);
+  c.vz += (S.zc + 0.3 * Math.sin(env.time * 0.07 + c.seed * 30) - c.z) * 0.7 * dt;
+  if (env.whirl > 0.02) {
+    const rx = c.x - env.vx, ry = c.y - env.vy, r = Math.hypot(rx, ry) || 1e-3;
+    const s = env.whirl * Math.pow(Math.max(0, 1 - r / 8), 1.2) * smooth(0.2, 1.0, r);
+    c.vx += (-rx / r * 1.1 - ry / r * 1.5) * s * dt * 2; c.vy += (-ry / r * 1.1 + rx / r * 1.5) * s * dt * 2; c.vz -= s * 0.5 * dt;
+  }
+  const av = avoid(c, 1.4, 1.8); c.vx += av[0] * 1.3 * dt; c.vy += av[1] * 1.3 * dt;
+  c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt;
+  const bed = bedDepth(c.x, c.y);
+  c.z = clamp(c.z, -bed + 0.25, -0.2);
+}
+
+/* ---- held / thrown / dropped ------------------------------------------ */
+function rayHold(c, dt) {
+  const S = SP[c.sp], tx = c.hold.x, ty = c.hold.y - HELD_Z * LIFT, px = c.x, py = c.y;
+  const k = Math.min(1, dt * 12);
+  c.x += (tx - c.x) * k; c.y += (ty - c.y) * k; c.z += (HELD_Z - c.z) * Math.min(1, dt * 10);
+  c.vx = (c.x - px) / dt; c.vy = (c.y - py) / dt;
+  const sp = Math.hypot(c.vx, c.vy);
+  if (sp > 0.8) c.h += angDiff(Math.atan2(c.vy, c.vx), c.h) * Math.min(1, dt * 5);
+  c.roll += (0.28 * Math.sin(env.time * 7 + c.seed * 9) - c.roll) * Math.min(1, dt * 6);
+  c.pitch += (0.5 + 0.12 * Math.sin(env.time * 9) - c.pitch) * Math.min(1, dt * 6);
+  c.yawRate += (-c.yawRate) * Math.min(1, dt * 5);
+  c.freqS += (S.flap * (c.sp === 5 ? 3.2 : 2.6) - c.freqS) * Math.min(1, dt * 6); c.ampS += (S.amp * (c.kind === 'fish' ? 1.9 : 1.2) - c.ampS) * Math.min(1, dt * 6); c.phase += dt * TAU * c.freqS;
+  if (c.sp === 5) c.h += Math.sin(env.time * 13 + c.seed * 5) * 0.06;
+  if (c.sp === 6) { c.arch += (1 - c.arch) * Math.min(1, dt * 6); c.chirpT -= dt; if (c.chirpT <= 0) { c.chirpT = rr(1.1, 2.0); sfx.chirp(); } }
+  c.dripT = (c.dripT || 0) - dt;
+  if (c.dripT <= 0) { c.dripT = rr(0.08, 0.2); const a = rnd() * TAU, r = rnd() * S.span * c.scale * 0.45; spawnP(0, c.x + Math.cos(a) * r, c.y + Math.sin(a) * r, c.z - 0.1, rr(-0.1, 0.1), rr(-0.1, 0.1), -0.5, rr(0.05, 0.09), 2.4); }
+}
+function dropUpdate(c, dt) {
+  const d = Math.exp(-0.6 * dt); c.vx *= d; c.vy *= d;
+  c.vz -= 15 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt;
+  if (c.kind !== 'jelly') {
+    c.arch = (c.arch || 0) * Math.exp(-3 * dt);
+    const S = SP[c.sp]; c.freqS += (S.flap * 1.8 - c.freqS) * Math.min(1, dt * 4); c.phase += dt * TAU * c.freqS; c.pitch += (0.2 - c.pitch) * Math.min(1, dt * 3);
+  } else { c.pulse += dt / 0.8; if (c.pulse >= 1) c.pulse -= 1; c.c = c.pulse < 0.27 ? Math.sin(c.pulse / 0.27 * Math.PI / 2) : 0.5 + 0.5 * Math.cos((c.pulse - 0.27) / 0.73 * Math.PI); }
+  if (c.z < 0 && c.vz < 0) { c.z = 0; enterWater(c, sizeOf(c)); }
+}
+function throwUpdate(c, dt) {
+  const t = c.thr; c.st += dt; const s = Math.min(1, c.st / t.T);
+  c.x = lerp(t.x0, t.x1, s); c.y = lerp(t.y0, t.y1, s);
+  c.z = t.z0 * (1 - s) + t.pk * 4 * s * (1 - s);
+  const dzdt = (-t.z0 + t.pk * 4 * (1 - 2 * s)) / t.T;
+  c.h = t.h; c.vx = (t.x1 - t.x0) / t.T; c.vy = (t.y1 - t.y0) / t.T; c.speed = 1.5;
+  if (c.kind !== 'jelly') {
+    const S = SP[c.sp]; c.roll = t.spin * s * TAU; c.pitch = clamp(dzdt * 0.1, -0.7, 0.7);
+    c.freqS += (S.flap * 2.2 - c.freqS) * Math.min(1, dt * 5); c.phase += dt * TAU * c.freqS;
+  } else {
+    c.tilt = 0.5 + 0.9 * Math.sin(s * Math.PI * (1 + t.spin * 0.3)); c.pulse += dt / 0.7; if (c.pulse >= 1) c.pulse -= 1;
+    c.c = c.pulse < 0.27 ? Math.sin(c.pulse / 0.27 * Math.PI / 2) : 0.5 + 0.5 * Math.cos((c.pulse - 0.27) / 0.73 * Math.PI);
+  }
+  if (s >= 1) { c.z = 0; c.vz = -3; c.vx = Math.cos(c.h) * 0.8; c.vy = Math.sin(c.h) * 0.8; enterWater(c, sizeOf(c)); }
+}
+function pickTarget() {
+  const hw = W.vw / 2, hh = W.vh / 2; let best = [0, 0], bs = -1;
+  for (let i = 0; i < 12; i++) {
+    const x = rr(-hw + 2.3, hw - 2.3), y = rr(-hh + 2.3, hh - 2.3);
+    if (shoreDist(x, y) < 4.2) continue;
+    let m = 9; for (const o of creatures) m = Math.min(m, Math.hypot(o.x - x, o.y - y));
+    const s = m + rnd() * 1.5; if (s > bs) { bs = s; best = [x, y]; }
+  }
+  if (bs < 0) best = [hw * 0.3, -hh * 0.3];
+  return best;
+}
+function throwCreature(sp, gx, gy) {
+  if (liveCount() >= MAX_CREATURES) { flashFull(); return null; }
+  const z0 = 0.4, tg = pickTarget(), x0 = gx, y0 = gy - z0 * LIFT, dist = Math.hypot(tg[0] - x0, tg[1] - y0);
+  const c = newCreature(sp, x0, y0, z0, 1);
+  c.state = 'thrown'; c.thr = { x0, y0, x1: tg[0], y1: tg[1], z0, pk: 3.4 + dist * 0.08, T: 1.0 + dist * 0.03, h: Math.atan2(tg[1] - y0, tg[0] - x0), spin: rnd() < 0.5 ? 1 : -1 };
+  c.h = c.thr.h; if (c.kind === 'jelly') initChains(c);
+  addCreature(c); sfx.plink(0.9); return c;
+}
+function holdCreature(sp, wx, wy) {
+  if (liveCount() >= MAX_CREATURES) { flashFull(); return null; }
+  const c = newCreature(sp, wx, wy - HELD_Z * LIFT, HELD_Z, 1);
+  c.state = 'held'; c.hold = { x: wx, y: wy }; c.tilt = 0.04; if (c.kind === 'jelly') initChains(c);
+  addCreature(c); return c;
+}
+function releaseCreature(c, ok) {
+  if (!ok) { c.state = 'swim'; c.dying = true; return; }
+  const hw = W.vw / 2, hh = W.vh / 2;
+  c.x = clamp(c.x, -hw + 0.8, hw - 0.8); c.y = clamp(c.y, -hh + 0.8, hh - 0.8);
+  c.state = 'drop'; c.vx = clamp(c.vx * 0.45, -3, 3); c.vy = clamp(c.vy * 0.45, -3, 3); c.vz = 0;
+  if (shoreDist(c.x, c.y) < 1.8) { const o = shoreOut(c.x, c.y); c.vx += o[0] * 2.2; c.vy += o[1] * 2.2; }
+}
+function scare(x, y, rad) {
+  for (const c of creatures) {
+    if (c.state !== 'swim' || c.dying) continue;
+    const dx = c.x - x, dy = c.y - y, d = Math.hypot(dx, dy); if (d > (c.sp === 6 ? Math.max(rad, 9) : rad)) continue;
+    const k = Math.max(0, 1 - d / rad);
+    if (c.sp === 6) { c.curT = rr(4, 7); c.curX = x; c.curY = y; }
+    else if (c.kind === 'fish') { c.fleeT = rr(1.0, 1.6); c.fleeH = Math.atan2(dy, dx) + rr(-0.3, 0.3); }
+    else if (c.kind === 'ray') {
+      c.fleeT = rr(1.3, 2.2) * (0.6 + 0.6 * k); c.fleeH = Math.atan2(dy, dx) + rr(-0.35, 0.35);
+      if (c.sp === 2 && c.mode === 'rest') { puffSilt(c.x, c.y, -bedDepth(c.x, c.y) + 0.05, 0.8); c.mode = 'swim'; }
+      c.breachT = Math.max(c.breachT, 8);
+    } else {
+      const l = d || 1; c.vx += dx / l * 1.8 * k; c.vy += dy / l * 1.8 * k; c.jetT = 2; c.pulse = 0;
+    }
+  }
+}
+function clearSea() {
+  for (const c of creatures) { if (c.state === 'held') continue; c.dying = true; }
+  if (creatures.length) ripple(0, 0, 1.4, -0.12);
+}
+
+/* ---- sharks and dolphins ---------------------------------------------- */
+function breathe(c) {
+  const S = SP[c.sp], hx = c.x + Math.cos(c.h) * S.span * c.scale * 0.26, hy = c.y + Math.sin(c.h) * S.span * c.scale * 0.26;
+  for (let i = 0; i < 9; i++) spawnP(3, hx + rr(-0.06, 0.06), hy + rr(-0.06, 0.06), 0.05, rr(-0.18, 0.18) + Math.cos(c.h) * 0.25, rr(-0.18, 0.18) + Math.sin(c.h) * 0.25, rr(1.3, 2.4), rr(0.13, 0.26), rr(0.7, 1.15));
+  for (let i = 0; i < 4; i++) spawnP(0, hx, hy, 0.05, rr(-0.5, 0.5), rr(-0.5, 0.5), rr(1.8, 3.2), rr(0.04, 0.07), 1.3);
+  ripple(hx, hy, 0.3, -0.06); if (rings.length < 10) rings.push({ x: hx, y: hy, t: 0, size: 0.35, dur: 1.1 });
+  sfx.blow();
+}
+function roamHeading(c, dt, av) {
+  // random wander blended with a roaming waypoint somewhere else in the sea, so fish cross the whole screen
+  c.wpT -= dt;
+  if (!c.wp || c.wpT <= 0 || Math.hypot(c.wp[0] - c.x, c.wp[1] - c.y) < 1.8) {
+    const hw = W.vw / 2, hh = W.vh / 2; let best = null, bd = -1;
+    for (let i = 0; i < 10; i++) {
+      const x = rr(-hw + 2, hw - 2), y = rr(-hh + 2, hh - 2); if (shoreDist(x, y) < 4.5) continue;
+      const d = Math.hypot(x - c.x, y - c.y) + rnd() * 3; if (d > bd) { bd = d; best = [x, y]; }
+    }
+    c.wp = best || [hw * 0.3, -hh * 0.2]; c.wpT = rr(10, 20);
+  }
+  c.wanderT -= dt; if (c.wanderT <= 0) { c.wanderT = rr(3, 7); c.wanderH = c.h + rr(-1.2, 1.2); }
+  const wa = Math.atan2(c.wp[1] - c.y, c.wp[0] - c.x);
+  const vx = Math.cos(c.wanderH) * 0.8 + Math.cos(wa) * 0.9 + av[0] * 1.7, vy = Math.sin(c.wanderH) * 0.8 + Math.sin(wa) * 0.9 + av[1] * 1.7;
+  return Math.atan2(vy, vx);
+}
+function swimFish(c, dt) {
+  const S = SP[c.sp], shark = c.sp === 5, bed = bedDepth(c.x, c.y), sd = shoreDist(c.x, c.y);
+  let speedT = S.speed * lerp(1, 0.85, env.calm), maxTurn = shark ? 0.45 : 0.9, freq = S.flap, ampT = S.amp, zt = S.zc, hd = c.h;
+  const av = avoid(c, 1.6 + S.span * 0.5, 3.6);
+  c.breathT -= dt; c.arch += (0 - c.arch) * Math.min(1, dt * 4); c.headS += ((c.fleeT > 0 ? 0.25 : 1) - c.headS) * Math.min(1, dt * 3);
+  if (shark && c.fleeT <= 0) {
+    c.checkT -= dt;
+    if (c.checkT <= 0) {
+      c.checkT = 0.25;
+      for (const o of creatures) {
+        if (o === c || o.state !== 'swim' || o.dying || !(o.sp === 0 || o.sp === 6)) continue;
+        if (Math.hypot(o.x - c.x, o.y - c.y) < 2.4) { c.fleeT = 1.3; c.fleeH = Math.atan2(c.y - o.y, c.x - o.x) + rr(-0.3, 0.3); break; }
+      }
+    }
+  }
+  let rx = 0, ry = 0, rd = 99;
+  if (!shark && env.whirl > 0.3) { rx = c.x - env.vx; ry = c.y - env.vy; rd = Math.hypot(rx, ry) || 1; }
+  if (!shark && c.riding && (env.whirl < 0.3 || c.rideT <= 0 || c.fleeT > 0)) {
+    c.riding = false; if (c.fleeT <= 0) { c.fleeT = 1.2; c.fleeH = Math.atan2(ry, rx) + rr(-0.4, 0.4); }
+  }
+  if (c.fleeT > 0) {
+    c.fleeT -= dt; speedT = S.speed * (shark ? 3.3 : 2.7); maxTurn = 5; freq *= shark ? 2.6 : 1.8; ampT *= shark ? 1.6 : 1.3;
+    zt = shark ? Math.min(-bed + 0.8, -0.7) : -1.2;
+    hd = Math.atan2(Math.sin(c.fleeH) + av[1] * 1.2, Math.cos(c.fleeH) + av[0] * 1.2);
+  } else if (c.riding) {
+    c.rideT -= dt;
+    const vx = -ry / rd + (rx / rd) * (4.4 - rd) * 0.45, vy = rx / rd + (ry / rd) * (4.4 - rd) * 0.45;
+    hd = Math.atan2(vy + av[1] * 0.6, vx + av[0] * 0.6); speedT *= 1.5; maxTurn = 1.8; freq *= 1.4; ampT *= 1.15; zt = -0.75 + 0.5 * Math.sin(env.time * 1.6 + c.seed * 9);
+  } else if (!shark && env.whirl > 0.3 && rd < 11 && rnd() < dt * 0.35) {
+    c.riding = true; c.rideT = rr(8, 13);
+  } else if (!shark && c.curT > 0) {
+    c.curT -= dt; const dx = c.curX - c.x, dy = c.curY - c.y, dist = Math.hypot(dx, dy);
+    if (dist > 1.4) { hd = Math.atan2(dy + av[1] * 0.8, dx + av[0] * 0.8); speedT *= 1.35; freq *= 1.25; maxTurn = 1.6; }
+    else { hd = Math.atan2(dy, dx) + Math.PI / 2 * 0.9; speedT *= 0.8; maxTurn = 1.4; c.curT = Math.min(c.curT, 1.2); }
+    zt = -0.55 + 0.4 * Math.sin(env.time * 1.4 + c.seed * 9);
+  } else if (shark) {
+    hd = roamHeading(c, dt, av); maxTurn = 0.95;
+    zt = Math.min(-bed + 0.6 + 0.15 * Math.sin(env.time * 0.2 + c.seed * 9), -0.45);
+    c.skimCool -= dt;
+    if (c.skim > 0) { c.skim -= dt; zt = -0.16; }
+    else if (c.skimCool <= 0 && sd > 4 && edgeMargin(c.x, c.y) > 2.5) { c.skim = rr(4, 6); c.skimCool = rr(22, 45); }
+  } else {
+    hd = roamHeading(c, dt, av);
+    zt = -1.0 + 0.85 * Math.sin(env.time * 0.85 + c.seed * 20);
+    c.breachT -= dt * (env.calm > 0.5 ? 0.6 : 1);
+    if (c.breachT <= 0 && sd > 5.5 && edgeMargin(c.x, c.y) > 4.2) { startBreach(c); return; }
+  }
+  if (!shark && c.z > -0.32 && c.breathT <= 0 && c.vz > -0.15 && c.speed > 0.4) { c.breathT = rr(5, 9); breathe(c); }
+  const dh = angDiff(hd, c.h), want = clamp(dh * 2.2, -maxTurn, maxTurn);
+  c.yawRate += (want - c.yawRate) * Math.min(1, dt * 3); c.h += c.yawRate * dt;
+  c.speed += (speedT - c.speed) * Math.min(1, dt * (c.fleeT > 0 ? 4 : 1.2));
+  c.x += Math.cos(c.h) * c.speed * dt; c.y += Math.sin(c.h) * c.speed * dt;
+  const zmin = -bed + 0.2;
+  c.vz += ((zt - c.z) * (shark ? 5 : 3.2) - c.vz * 3.6) * dt; c.z += c.vz * dt;
+  if (c.z < zmin) { c.z = zmin; c.vz = Math.max(c.vz, 0); }
+  if (c.z > -0.12) { c.z = -0.12; c.vz = Math.min(c.vz, 0); }
+  c.roll += (clamp(-c.yawRate * (shark ? 1.35 : 0.6), shark ? -1.1 : -0.8, shark ? 1.1 : 0.8) - c.roll) * Math.min(1, dt * 3);
+  c.pitch += (clamp(c.vz * (shark ? 0.25 : 0.45), -0.6, 0.6) - c.pitch) * Math.min(1, dt * 3);
+  c.freqS += (freq - c.freqS) * Math.min(1, dt * 3); c.ampS += (ampT - c.ampS) * Math.min(1, dt * 3);
+  c.phase += dt * TAU * c.freqS;
+  c.wakeT -= dt;
+  if (shark && c.skim > 0 && c.z > -0.35) {
+    if (c.wakeT <= 0) {
+      c.wakeT = 0.05; const ch = Math.cos(c.h), sh = Math.sin(c.h);
+      const fx = c.x + ch * S.span * 0.0, fy = c.y + sh * S.span * 0.0;
+      for (let k = 1; k <= 3; k++) for (const sg of [-1, 1]) ripple(fx - ch * (0.25 + 0.32 * k) - sh * sg * (0.07 + 0.12 * k), fy - sh * (0.25 + 0.32 * k) + ch * sg * (0.07 + 0.12 * k), 0.13, -0.03);
+    }
+  } else if (c.z > -1.3 && c.speed > 0.25 && c.wakeT <= 0) {
+    c.wakeT = 0.06; ripple(c.x - Math.cos(c.h) * S.span * 0.2, c.y - Math.sin(c.h) * S.span * 0.2, 0.2 + 0.04 * S.span, -0.022 * c.speed * (1 + (c.z + 1.3)));
+  }
+}
+
+/* ---------------------------------------------------------- update + flush */
+function updateCreatures(dt) {
+  for (let i = creatures.length - 1; i >= 0; i--) {
+    const c = creatures[i];
+    if (c.dying) { c.grow -= dt * 2.2; if (c.grow <= 0) { removeCreature(c); continue; } }
+    else if (c.grow < 1) c.grow = Math.min(1, c.grow + dt * 0.7);
+    if (c.kind !== 'jelly') {
+      switch (c.state) { case 'held': rayHold(c, dt); break; case 'thrown': throwUpdate(c, dt); break; case 'drop': dropUpdate(c, dt); break; case 'breach': breachUpdate(c, dt); break; default: c.kind === 'fish' ? swimFish(c, dt) : swimRay(c, dt); }
+    } else {
+      switch (c.state) { case 'held': jellyHold(c, dt); break; case 'thrown': throwUpdate(c, dt); break; case 'drop': dropUpdate(c, dt); break; default: jellySwim(c, dt); }
+      stepChains(c, Math.min(dt, 0.033));
+    }
+    if (!c.dying) { /* keep inside the screen if flung */ const hw = W.vw / 2 + 1, hh = W.vh / 2 + 1; if (c.state === 'swim') { c.x = clamp(c.x, -hw, hw); c.y = clamp(c.y, -hh, hh); } }
+  }
+}
+function flushCreatures(time) {
+  for (const grp of groups) {
+    const l = grp.list, A = grp.A, S = SP[grp.sp];
+    for (let i = 0; i < l.length; i++) {
+      const c = l[i];
+      A.iPos.array[i * 3] = c.x; A.iPos.array[i * 3 + 1] = c.y; A.iPos.array[i * 3 + 2] = c.z;
+      if (c.kind !== 'jelly') {
+        A.iRot.array[i * 3] = c.h - Math.PI / 2; A.iRot.array[i * 3 + 1] = c.pitch; A.iRot.array[i * 3 + 2] = c.roll;
+        A.iMisc.array[i * 4] = S.span * c.scale * Math.max(c.grow, 0.001); A.iMisc.array[i * 4 + 1] = c.phase; A.iMisc.array[i * 4 + 2] = c.ampS; A.iMisc.array[i * 4 + 3] = c.yawRate;
+        A.iSeed.array[i * 4] = c.seed; A.iSeed.array[i * 4 + 1] = (c.mode === 'rest' ? 0.25 : (c.sp === 2 ? 1 : 0.7)); A.iSeed.array[i * 4 + 2] = c.arch || 0; A.iSeed.array[i * 4 + 3] = c.sp === 5 ? (c.state === 'held' ? 0.8 : (c.headS === undefined ? 1 : c.headS)) : 0;
+      } else {
+        A.iRot.array[i * 3] = c.h - Math.PI / 2; A.iRot.array[i * 3 + 1] = c.tilt; A.iRot.array[i * 3 + 2] = 0;
+        A.iMisc.array[i * 4] = S.sc * c.scale * Math.max(c.grow, 0.001); A.iMisc.array[i * 4 + 1] = c.c; A.iMisc.array[i * 4 + 2] = c.seed; A.iMisc.array[i * 4 + 3] = 0;
+      }
+    }
+    for (const k in A) A[k].needsUpdate = true;
+    grp.geo.instanceCount = l.length;
+  }
+  let slot = 0;
+  for (const k of [3, 4]) for (const c of groups[k].list) { fillRibbons(ribbons, c, slot, time, false); slot++; }
+  ribbons.g.setDrawRange(0, slot * RIB_IPJ);
+  ribbons.pos.needsUpdate = ribbons.col.needsUpdate = ribbons.inf.needsUpdate = true;
+}
+
+/* ================================================================ thumbnails */
+function renderThumbs() {
+  const SIZE = 256;
+  const rt = new T.WebGLRenderTarget(SIZE, SIZE, { minFilter: T.LinearFilter, magFilter: T.LinearFilter, format: T.RGBAFormat, depthBuffer: true });
+  const buf = new Uint8Array(SIZE * SIZE * 4);
+  const POSE = [
+    { ext: 2.0, ox: 0, oy: 0.8, yaw: 0.0, pitch: 0.28, roll: 0.1, ph: 1.3 },
+    { ext: 1.7, ox: -0.9, oy: 0.95, yaw: 0.78, pitch: 0.2, roll: -0.08, ph: 1.2 },
+    { ext: 1.25, ox: -0.55, oy: 0.6, yaw: 0.78, pitch: 0.18, roll: 0.05, ph: 0.9 },
+    { ext: 1.1, ox: 0, oy: 0.28, tilt: 0.5 },
+    { ext: 1.5, ox: 0, oy: 0.6, tilt: 0.45 },
+    { ext: 1.5, ox: 0.05, oy: 0.1, yaw: 0.85, pitch: 0.1, roll: 0.18, ph: 1.0 },
+    { ext: 1.85, ox: 0.05, oy: 0.05, yaw: 0.8, pitch: 0.1, roll: 0.12, ph: 1.0 },
+  ];
+  const prevClear = new T.Color(); renderer.getClearColor(prevClear);
+  for (let sp = 0; sp < 7; sp++) {
+    const P = POSE[sp], sc = new T.Scene(), S = SP[sp];
+    const cam = new T.OrthographicCamera(-P.ext, P.ext, P.ext, -P.ext, 0.1, 60); cam.position.set(0, 0, 20);
+    const one = (attrs, vals) => { const o = {}; for (const k in attrs) { o[k] = new T.InstancedBufferAttribute(new Float32Array(vals[k]), attrs[k]); } return o; };
+    if (sp < 3 || sp >= 5) {
+      const base = sp < 3 ? rayBases[sp] : fishBases[sp - 5];
+      const g = new T.InstancedBufferGeometry(); for (const k in base.attributes) g.setAttribute(k, base.attributes[k]); g.setIndex(base.index);
+      const A = one(RAY_ATTRS, { iPos: [P.ox, P.oy, 0], iRot: [P.yaw, P.pitch, P.roll], iMisc: [S.span, P.ph, S.amp * (sp === 2 ? 0.8 : 1), 0], iSeed: [0.37, 0.4, sp === 6 ? 0.35 : 0, sp === 5 ? 0.6 : 0] });
+      for (const k in A) g.setAttribute(k, A[k]); g.instanceCount = 1;
+      const m = new T.Mesh(g, sp < 3 ? rayMaterial(sp, 'thumb') : fishMaterial(sp - 5, 'thumb')); m.frustumCulled = false; sc.add(m);
+    } else {
+      const k = sp - 3, g = new T.InstancedBufferGeometry(); for (const n in bellBases[k].attributes) g.setAttribute(n, bellBases[k].attributes[n]); g.setIndex(bellBases[k].index);
+      const A = one(BELL_ATTRS, { iPos: [P.ox, P.oy, 0], iRot: [0, P.tilt, 0], iMisc: [S.sc * 1.25, 0.12, 0.3, 0] });
+      for (const n in A) g.setAttribute(n, A[n]); g.instanceCount = 1;
+      const m = new T.Mesh(g, bellMaterial(k, 'thumb')); m.frustumCulled = false; m.renderOrder = 4; sc.add(m);
+      const fake = { sp, scale: 1.25, grow: 1, c: 0.12, x: P.ox, y: P.oy, z: 0, h: Math.PI / 2, tilt: P.tilt, vx: 0, vy: 0, vz: 0, chains: makeChains(sp) };
+      if (sp === 4) for (const q of fake.chains) q.len *= 0.5; else for (const q of fake.chains) q.len *= 1.0;
+      initChains(fake);
+      const R = makeRibbons(1); fillRibbons(R, fake, 0, 0, true); R.g.setDrawRange(0, RIB_IPJ);
+      const rm = new T.Mesh(R.g, ribbonMaterial('thumb')); rm.frustumCulled = false; rm.renderOrder = 3; sc.add(rm);
+    }
+    renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear();
+    renderer.render(sc, cam);
+    renderer.readRenderTargetPixels(rt, 0, 0, SIZE, SIZE, buf);
+    const cv = document.querySelector('.card[data-sp="' + sp + '"] canvas'), ctx = cv.getContext('2d'), img = ctx.createImageData(SIZE, SIZE);
+    for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
+      const si = ((SIZE - 1 - y) * SIZE + x) * 4, di = (y * SIZE + x) * 4, a = buf[si + 3];
+      if (a > 0) { const f = 255 / a; img.data[di] = Math.min(255, buf[si] * f); img.data[di + 1] = Math.min(255, buf[si + 1] * f); img.data[di + 2] = Math.min(255, buf[si + 2] * f); img.data[di + 3] = a; }
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+  renderer.setRenderTarget(null); renderer.setClearColor(prevClear, 1); rt.dispose();
+}
+
+/* ====================================================================== audio */
+(function () {
+  let ctx = null, master, noise, on = false, surfBP, surfG, rumG, rainG, lastS = 0, lastP = 0;
+  function init() {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
+    ctx = new AC(); master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
+    noise = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
+    const d = noise.getChannelData(0); let b0 = 0, b1 = 0, b2 = 0;
+    for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; b0 = 0.99765 * b0 + w * 0.099; b1 = 0.963 * b1 + w * 0.2965; b2 = 0.57 * b2 + w * 1.0526; d[i] = (b0 + b1 + b2 + w * 0.1848) * 0.2; }
+    const loop = () => { const s = ctx.createBufferSource(); s.buffer = noise; s.loop = true; s.start(0, Math.random() * 2); return s; };
+    surfBP = ctx.createBiquadFilter(); surfBP.type = 'bandpass'; surfBP.frequency.value = 600; surfBP.Q.value = 0.45; surfG = ctx.createGain(); surfG.gain.value = 0;
+    loop().connect(surfBP); surfBP.connect(surfG); surfG.connect(master);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 170; rumG = ctx.createGain(); rumG.gain.value = 0.25;
+    loop().connect(lp); lp.connect(rumG); rumG.connect(master);
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3200; rainG = ctx.createGain(); rainG.gain.value = 0;
+    loop().connect(hp); hp.connect(rainG); rainG.connect(master);
+    return true;
+  }
+  const SCALE = [880, 988, 1175, 1319, 1568, 1760];
+  Object.assign(sfx, {
+    enable() { if (!ctx && !init()) return; ctx.resume(); on = true; master.gain.cancelScheduledValues(ctx.currentTime); master.gain.setTargetAtTime(0.85, ctx.currentTime, 0.2); },
+    disable() { on = false; if (ctx) master.gain.setTargetAtTime(0, ctx.currentTime, 0.12); },
+    update(cyc) {
+      if (!on || !ctx) return;
+      let it = 0; const A = [0.25, 0.65, 1.0, 1.35];
+      for (const th of A) { const e = 0.02, r = (swashRunJS(th, cyc + e) - swashRunJS(th, cyc)) / e; it += clamp(r / 6, 0, 1) + clamp(-r / 2.7, 0, 1) * 0.35; }
+      it /= A.length; const now = ctx.currentTime, calm = 1 - 0.5 * env.calm;
+      surfG.gain.setTargetAtTime((0.05 + 0.75 * it) * calm, now, 0.07);
+      surfBP.frequency.setTargetAtTime(380 + 1900 * it, now, 0.07);
+      rumG.gain.setTargetAtTime((0.12 + 0.35 * it) * calm, now, 0.1);
+      rainG.gain.setTargetAtTime(env.rain * 0.16, now, 0.2);
+    },
+    splash(size) {
+      if (!on || !ctx) return; const now = ctx.currentTime; if (now - lastS < 0.05) return; lastS = now;
+      const s = ctx.createBufferSource(); s.buffer = noise; const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.9;
+      bp.frequency.setValueAtTime(2400, now); bp.frequency.exponentialRampToValueAtTime(520, now + 0.4);
+      const g = ctx.createGain(); const v = 0.9 * clamp(size, 0.3, 1.6); g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(v, now + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.6);
+      s.connect(bp); bp.connect(g); g.connect(master); s.start(now, Math.random() * 2, 0.7);
+      const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(190, now); o.frequency.exponentialRampToValueAtTime(55, now + 0.22);
+      og.gain.setValueAtTime(0.0001, now); og.gain.exponentialRampToValueAtTime(0.5 * clamp(size, 0.3, 1.4), now + 0.01); og.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+      o.connect(og); og.connect(master); o.start(now); o.stop(now + 0.3);
+    },
+    blow() {
+      if (!on || !ctx) return; const now = ctx.currentTime;
+      const s = ctx.createBufferSource(); s.buffer = noise; const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1800;
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 3200; bp.Q.value = 0.7;
+      const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(0.35, now + 0.04); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
+      s.connect(hp); hp.connect(bp); bp.connect(g); g.connect(master); s.start(now, Math.random() * 2, 0.55);
+    },
+    chirp() {
+      if (!on || !ctx) return; const now = ctx.currentTime;
+      for (let i = 0; i < 3; i++) {
+        const t0 = now + i * 0.11, o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine';
+        o.frequency.setValueAtTime(2400 + i * 300, t0); o.frequency.exponentialRampToValueAtTime(5200 + i * 400, t0 + 0.08);
+        g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.12, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.1);
+        o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + 0.12);
+      }
+    },
+    plink(vol) {
+      if (!on || !ctx) return; const now = ctx.currentTime; if (now - lastP < 0.04) return; lastP = now;
+      const f = SCALE[(Math.random() * SCALE.length) | 0] * (Math.random() < 0.3 ? 0.5 : 1);
+      const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine';
+      o.frequency.setValueAtTime(f * 0.8, now); o.frequency.exponentialRampToValueAtTime(f * 1.15, now + 0.07);
+      g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(0.16 * (vol || 1), now + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+      o.connect(g); g.connect(master); o.start(now); o.stop(now + 0.25);
+    },
+  });
+})();
+
+/* ========================================================================== UI */
+const countEl = $('count'), countText = $('countText'), capText = $('capText'), toastEl = $('toast');
+let toastT = 0;
+function toast(msg) { toastEl.textContent = msg; toastEl.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('show'), 2200); }
+function flashFull() {
+  toast('The sea is full. ' + MAX_CREATURES + ' creatures is the limit.');
+  countEl.classList.add('full', 'bump'); setTimeout(() => countEl.classList.remove('full', 'bump'), 900);
+}
+function updateCount() {
+  let r = 0, j = 0, sk = 0, dl = 0; for (const c of creatures) { if (c.dying) continue; if (c.kind === 'ray') r++; else if (c.kind === 'jelly') j++; else if (c.sp === 5) sk++; else dl++; }
+  countText.textContent = r + (r === 1 ? ' ray' : ' rays') + ' \u00b7 ' + j + (j === 1 ? ' jelly' : ' jellies') + (sk ? ' \u00b7 ' + sk + (sk === 1 ? ' shark' : ' sharks') : '') + (dl ? ' \u00b7 ' + dl + (dl === 1 ? ' dolphin' : ' dolphins') : '');
+  capText.textContent = (r + j + sk + dl) + '/' + MAX_CREATURES;
+  countEl.classList.add('bump'); setTimeout(() => countEl.classList.remove('bump'), 160);
+}
+const toWorld = (cx, cy) => [(cx / window.innerWidth - 0.5) * W.vw, (0.5 - cy / window.innerHeight) * W.vh];
+function setBtn(id, on) { $(id).setAttribute('aria-pressed', on ? 'true' : 'false'); }
+const actions = {
+  rain() { env.rainT = env.rainT ? 0 : 1; setBtn('b-rain', env.rainT); },
+  whirl() {
+    env.whirlT = env.whirlT ? 0 : 1; setBtn('b-whirl', env.whirlT);
+    if (env.whirlT) { env.vtx = W.vw * 0.14; env.vty = -W.vh * 0.1; toast('Drag across the sea to steer the whirlpool'); }
+  },
+  calm() { env.calmT = env.calmT ? 0 : 1; setBtn('b-calm', env.calmT); },
+  clear() { clearSea(); toast('The sea is clear'); },
+  sound() { env.sound = !env.sound; setBtn('b-sound', env.sound); env.sound ? sfx.enable() : sfx.disable(); },
+  hide() { const h = document.body.classList.toggle('ui-hidden'); setBtn('b-hide', h); },
+};
+env.vtx = env.vx; env.vty = env.vy;
+$('b-rain').onclick = actions.rain; $('b-whirl').onclick = actions.whirl; $('b-calm').onclick = actions.calm;
+$('b-clear').onclick = actions.clear; $('b-sound').onclick = actions.sound; $('b-hide').onclick = actions.hide; $('reveal').onclick = actions.hide;
+window.addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+  const k = e.key.toLowerCase(), m = { r: 'rain', w: 'whirl', c: 'calm', m: 'sound', h: 'hide', x: 'clear' }[k];
+  if (m) { e.preventDefault(); actions[m](); }
+});
+
+/* ---- sea pointer ------------------------------------------------------- */
+let seaPtr = null, lastTrail = 0;
+function touchSea(x, y, strong) {
+  ripple(x, y, strong ? 0.24 : 0.16, strong ? -0.16 : -0.06);
+  if (strong) { if (rings.length < 10) rings.push({ x, y, t: 0, size: 0.35, dur: 1.0 }); for (let i = 0; i < 4; i++) { const a = rnd() * TAU; spawnP(0, x, y, 0.03, Math.cos(a) * 0.8, Math.sin(a) * 0.8, rr(2, 4), rr(0.04, 0.07), 1.2); } sfx.plink(0.7); }
+  scare(x, y, strong ? 4.4 : 3.0);
+}
+const cvs = renderer.domElement;
+cvs.addEventListener('pointerdown', (e) => {
+  cvs.setPointerCapture(e.pointerId); const w = toWorld(e.clientX, e.clientY); seaPtr = e.pointerId;
+  if (env.whirlT) { env.vtx = w[0]; env.vty = w[1]; }
+  touchSea(w[0], w[1], true);
+});
+cvs.addEventListener('pointermove', (e) => {
+  if (seaPtr !== e.pointerId) return; const w = toWorld(e.clientX, e.clientY);
+  if (env.whirlT) { env.vtx = w[0]; env.vty = w[1]; }
+  const now = performance.now(); if (now - lastTrail > 70) { lastTrail = now; touchSea(w[0], w[1], false); }
+});
+const endSea = (e) => { if (seaPtr === e.pointerId) seaPtr = null; };
+cvs.addEventListener('pointerup', endSea); cvs.addEventListener('pointercancel', endSea);
+
+/* ---- cards: tap to throw, drag to hold ---------------------------------- */
+let drag = null;
+document.querySelectorAll('.card').forEach((card) => {
+  const sp = +card.dataset.sp;
+  card.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button > 0) return;
+    e.preventDefault(); try { card.setPointerCapture(e.pointerId); } catch (err) { /* synthetic pointers */ }
+    drag = { card, sp, id: e.pointerId, x0: e.clientX, y0: e.clientY, c: null };
+  });
+  card.addEventListener('pointermove', (e) => {
+    if (!drag || drag.id !== e.pointerId) return;
+    const w = toWorld(e.clientX, e.clientY);
+    if (!drag.c && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 9) {
+      const c = holdCreature(sp, w[0], w[1]); if (!c) { drag = null; return; }
+      drag.c = c; card.classList.add('dragging');
+    }
+    if (drag.c) { drag.c.hold.x = w[0]; drag.c.hold.y = w[1]; }
+  });
+  const finish = (e, cancel) => {
+    if (!drag || drag.id !== e.pointerId) return;
+    const d = drag; drag = null; card.classList.remove('dragging');
+    if (d.c) {
+      const dock = $('dock').getBoundingClientRect();
+      const over = e.clientY > dock.top - 6 && e.clientX > dock.left && e.clientX < dock.right;
+      releaseCreature(d.c, !cancel && !over);
+    } else if (!cancel) {
+      const r = card.getBoundingClientRect(), w = toWorld(r.left + r.width / 2, r.top + r.height * 0.4);
+      throwCreature(sp, w[0], w[1]);
+    }
+  };
+  card.addEventListener('pointerup', (e) => finish(e, false));
+  card.addEventListener('pointercancel', (e) => finish(e, true));
+  card.addEventListener('click', (e) => {
+    if (e.detail !== 0) return;   // keyboard activation only; pointer taps are handled above
+    const r = card.getBoundingClientRect(), w = toWorld(r.left + r.width / 2, r.top + r.height * 0.4); throwCreature(sp, w[0], w[1]);
+  });
+});
+
+/* ================================================================== layout */
+let resizeT = 0;
+function layout(first) {
+  const oldCx = -W.vw / 2, oldCy = W.vh / 2;
+  setWorld(window.innerWidth, window.innerHeight);
+  camera.left = -W.vw / 2; camera.right = W.vw / 2; camera.top = W.vh / 2; camera.bottom = -W.vh / 2; camera.updateProjectionMatrix();
+  U.uView.value.set(W.vw, W.vh);
+  if (!first) {
+    const dx = -W.vw / 2 - oldCx, dy = W.vh / 2 - oldCy;
+    for (const c of creatures) {
+      c.x += dx; c.y += dy; if (c.target) { c.target[0] += dx; c.target[1] += dy; }
+      if (c.thr) { c.thr.x0 += dx; c.thr.x1 += dx; c.thr.y0 += dy; c.thr.y1 += dy; }
+      if (c.chains) for (const q of c.chains) for (let i = 0; i < q.np; i++) { q.P[i * 3] += dx; q.P[i * 3 + 1] += dy; q.Q[i * 3] += dx; q.Q[i * 3 + 1] += dy; }
+    }
+    env.vx += dx; env.vy += dy; env.vtx += dx; env.vty += dy;
+  }
+  applyQuality(true);
+  bakeBed();
+  waterUniforms.uBed.value = bedRT.texture; waterUniforms.uTexel.value.set(1 / sim.w, 1 / sim.h);
+  ptMat.uniforms.uPx.value = renderer.domElement.height / W.vh;
+}
+window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => layout(false), 140); });
+
+/* ==================================================================== loop */
+function adapt(dt, now) {
+  quality.ema = lerp(quality.ema, dt * 1000, 0.05);
+  if (env.time < 4) return;
+  if (quality.ema > 26 && quality.level < QF.length - 1) {
+    if (!quality.lowSince) quality.lowSince = now;
+    if (now - quality.lowSince > 1800) { quality.locked[quality.level] = true; quality.level++; quality.lowSince = 0; quality.cool = now + 6000; quality.ema = 16; applyQuality(true); waterUniforms.uTexel.value.set(1 / sim.w, 1 / sim.h); ptMat.uniforms.uPx.value = renderer.domElement.height / W.vh; }
+  } else quality.lowSince = 0;
+  if (quality.ema < 14.8 && quality.level > 0 && !quality.locked[quality.level - 1] && now > quality.cool) {
+    if (!quality.highSince) quality.highSince = now;
+    if (now - quality.highSince > 10000) { quality.level--; quality.highSince = 0; quality.cool = now + 6000; applyQuality(true); waterUniforms.uTexel.value.set(1 / sim.w, 1 / sim.h); ptMat.uniforms.uPx.value = renderer.domElement.height / W.vh; }
+  } else quality.highSince = 0;
+}
+let last = performance.now(), rainAcc = 0, countTick = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; if (dt <= 0) return;
+  env.time += dt;
+  env.rain += (env.rainT - env.rain) * (1 - Math.exp(-dt * 2.5));
+  env.calm += (env.calmT - env.calm) * (1 - Math.exp(-dt * 1.2));
+  env.whirl += (env.whirlT - env.whirl) * (1 - Math.exp(-dt * 1.6));
+  env.cycle += dt / (CYCLE_T * lerp(1, 1.4, env.calm)); if (env.cycle > 2000) env.cycle -= 1000;
+  const vk = 1 - Math.exp(-dt * 5); env.vx += (env.vtx - env.vx) * vk; env.vy += (env.vty - env.vy) * vk;
+  U.uTime.value = env.time; U.uCycle.value = env.cycle; U.uCalm.value = env.calm; U.uRain.value = env.rain;
+  waterUniforms.uVortex.value.set(env.vx, env.vy, env.whirl);
+  overUniforms.uGlint.value = 1;
+  if (env.rain > 0.02) {
+    rainAcc += dt * 70 * env.rain;
+    while (rainAcc >= 1) {
+      rainAcc -= 1; const x = rr(-W.vw / 2, W.vw / 2), y = rr(-W.vh / 2, W.vh / 2);
+      if (shoreDist(x, y) > 0.4) { ripple(x, y, 0.09, -rr(0.04, 0.09)); if (rnd() < 0.04) sfx.plink(0.3); }
+    }
+  }
+  if (env.whirl > 0.05) { const a = rnd() * TAU, r = rr(0.8, 3); ripple(env.vx + Math.cos(a) * r, env.vy + Math.sin(a) * r, 0.2, (rnd() < 0.5 ? -1 : 1) * 0.035 * env.whirl); }
+  updateCreatures(dt); updateParticles(dt); updateRings(dt);
+  flushCreatures(env.time); flushParticles();
+  stepSim(dt);
+  waterUniforms.uSim.value = sim.a.texture; overUniforms.uSim.value = sim.a.texture;
+  renderer.setRenderTarget(null); renderer.clear(); renderer.render(scene, camera);
+  adapt(dt, now); sfx.update(env.cycle);
+  countTick += dt; if (countDirty || countTick > 1) { if (countDirty) updateCount(); countDirty = false; countTick = 0; }
+}
+
+/* ================================================================== start */
+layout(true);
+(function seed() {
+  const hw = W.vw / 2, hh = W.vh / 2;
+  const mk = (sp, x, y, z) => { const c = newCreature(sp, x, y, z, 0); c.h = rr(-0.6, 0.6); addCreature(c); return c; };
+  mk(0, hw * 0.2, -hh * 0.1, -1.5); mk(1, hw * 0.4, hh * 0.35, -1.1);
+  const st = mk(2, 0, 0, -1); const t = pickRest(st); st.x = t[0]; st.y = t[1]; st.mode = 'rest'; st.restT = rr(10, 25); st.z = -bedDepth(st.x, st.y) + 0.045; st.grow = 0;
+  mk(3, -hw * 0.02, -hh * 0.3, -1); mk(3, hw * 0.4, -hh * 0.25, -1.1); mk(4, hw * 0.16, hh * 0.3, -1.4);
+  for (const c of creatures) if (c.kind === 'jelly') initChains(c);
+})();
+try { renderThumbs(); } catch (err) { console.error('thumbnails failed', err); }
+requestAnimationFrame((t) => { last = t; frame(t); });
+})();
+</script>
+    <!-- figma:body-end -->
+  </body>
+</html>
